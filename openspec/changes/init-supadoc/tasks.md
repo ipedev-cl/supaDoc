@@ -5,7 +5,7 @@
 - [x] 1.1 Crear app Next.js (App Router, TypeScript, Tailwind) y verificar que `npm run dev` y `npm run build` funcionan
 - [x] 1.2 Inicializar shadcn/ui y componentes base (button, input, dialog, table, toast) y verificar que se renderizan en una página de prueba
 - [ ] 1.3 Configurar Supabase CLI (`supabase init`), `.env.example` con variables (URL, anon key, service-role, RESEND_API_KEY, CRON_SECRET, APP_URL) y verificar que `.env*` está en `.gitignore`
-- [ ] 1.4 Configurar ESLint, Vitest y Playwright y verificar que un test de ejemplo pasa en cada uno
+- [x] 1.4 Configurar ESLint, Vitest y Playwright y verificar que un test de ejemplo pasa en cada uno
 - [ ] 1.5 Escribir README con setup local y verificar que los comandos documentados funcionan desde cero
 
 ## 2. Autenticación y perfiles (user-access)
