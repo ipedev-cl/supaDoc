@@ -42,12 +42,16 @@ export async function prepareUpload(input: UploadMeta): Promise<PrepareResult> {
     mime_type: m.mimeType,
     size_bytes: m.sizeBytes,
   });
-  if (insertError) return { error: "No se pudo registrar el documento" };
+  if (insertError) {
+    console.error("prepareUpload: insert", insertError);
+    return { error: `No se pudo registrar el documento (${insertError.message})` };
+  }
 
   const { data, error } = await supabase.storage.from("documents").createSignedUploadUrl(path);
   if (error || !data) {
+    console.error("prepareUpload: signed url", error);
     await supabase.from("documents").delete().eq("id", docId);
-    return { error: "No se pudo preparar la subida" };
+    return { error: `No se pudo preparar la subida (${error?.message ?? "sin detalle"})` };
   }
 
   return { docId, signedUrl: data.signedUrl };
