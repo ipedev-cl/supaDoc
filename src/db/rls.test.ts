@@ -523,3 +523,62 @@ describe("enlaces públicos", () => {
     expect(f.rows[0].failures).toBe(1);
   });
 });
+
+describe("registro de correos e invitaciones a grupo", () => {
+  const ADM = "00000000-0000-0000-0000-0000000000aa";
+  const MEM = "00000000-0000-0000-0000-0000000000ba";
+  const NEW = "00000000-0000-0000-0000-0000000000ca";
+  const GI = "10000000-0000-0000-0000-00000000000a";
+  const DOCI = "20000000-0000-0000-0000-00000000000a";
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into auth.users (id, email) values ('${ADM}', 'adm@test.dev'), ('${MEM}', 'mem@test.dev');
+      insert into public.groups (id, name, created_by) values ('${GI}', 'Invitados', '${ADM}');
+      insert into public.group_members (group_id, user_id) values ('${GI}', '${MEM}');
+      insert into public.documents (id, owner_id, title) values ('${DOCI}', '${ADM}', 'Doc invitados');
+    `);
+  });
+
+  it("solo los administradores del grupo crean y ven invitaciones", async () => {
+    await asUser(db, ADM, async () => {
+      await db.query(`insert into public.group_invites (group_id, email, invited_by) values ('${GI}', 'nuevo@test.dev', '${ADM}')`);
+      expect((await db.query("select * from public.group_invites")).rows).toHaveLength(1);
+    });
+    await asUser(db, MEM, async () => {
+      expect((await db.query("select * from public.group_invites")).rows).toHaveLength(0);
+      await expect(
+        db.query(`insert into public.group_invites (group_id, email, invited_by) values ('${GI}', 'otro@test.dev', '${MEM}')`),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("registrarse sin verificar el correo NO da acceso al grupo", async () => {
+    await db.exec(`insert into auth.users (id, email) values ('${NEW}', 'nuevo@test.dev')`);
+    const r = await db.query(`select * from public.group_members where group_id = '${GI}' and user_id = '${NEW}'`);
+    expect(r.rows).toHaveLength(0);
+  });
+
+  it("al verificar el correo se une al grupo y la invitación se consume", async () => {
+    await db.exec(`update auth.users set email_confirmed_at = now() where id = '${NEW}'`);
+    const m = await db.query(`select role from public.group_members where group_id = '${GI}' and user_id = '${NEW}'`);
+    expect(m.rows).toHaveLength(1);
+    expect((await db.query("select * from public.group_invites where email = 'nuevo@test.dev'")).rows).toHaveLength(0);
+  });
+
+  it("el historial de envíos lo ve quien envió o quien puede compartir el documento", async () => {
+    await asUser(db, ADM, async () => {
+      await db.query(
+        `insert into public.email_logs (sender_id, document_id, recipient, kind, status)
+         values ('${ADM}', '${DOCI}', 'x@test.dev', 'document', 'sent')`,
+      );
+      expect((await db.query("select * from public.email_logs")).rows).toHaveLength(1);
+    });
+    await asUser(db, MEM, async () => {
+      expect((await db.query("select * from public.email_logs")).rows).toHaveLength(0);
+      await expect(
+        db.query(`insert into public.email_logs (sender_id, document_id, recipient, kind, status) values ('${ADM}', '${DOCI}', 'y@test.dev', 'document', 'sent')`),
+      ).rejects.toThrow();
+    });
+  });
+});

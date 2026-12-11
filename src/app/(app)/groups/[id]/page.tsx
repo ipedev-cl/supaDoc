@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
-import { addMember, deleteGroup, removeMember, setMemberRole } from "../actions";
+import { addMember, cancelInvite, deleteGroup, removeMember, setMemberRole } from "../actions";
 
 export const metadata = { title: "Grupo · SupaDoc" };
 
@@ -20,6 +20,12 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const { data: members } = await supabase
     .from("group_members")
     .select("user_id, role, profiles(display_name, email)")
+    .eq("group_id", id)
+    .order("created_at");
+
+  const { data: invites } = await supabase
+    .from("group_invites")
+    .select("id, email")
     .eq("group_id", id)
     .order("created_at");
 
@@ -75,6 +81,25 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
 
       {isAdmin && (
         <>
+          {invites && invites.length > 0 && (
+            <section>
+              <h2 className="mb-3 font-medium">Invitaciones pendientes</h2>
+              <ul className="flex flex-col gap-2">
+                {invites.map((i) => (
+                  <li key={i.id} className="flex items-center gap-3 text-sm">
+                    <span className="flex-1">{i.email}</span>
+                    <form action={cancelInvite}>
+                      <input type="hidden" name="groupId" value={id} />
+                      <input type="hidden" name="inviteId" value={i.id} />
+                      <Button type="submit" variant="outline" size="sm">
+                        Cancelar
+                      </Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="max-w-sm">
             <h2 className="mb-3 font-medium">Añadir miembro</h2>
             <AuthForm

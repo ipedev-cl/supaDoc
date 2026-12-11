@@ -52,9 +52,9 @@
 
 ## 8. Envío por correo (email-delivery)
 
-- [ ] 8.1 Integrar Resend, plantillas React Email (documento, aviso de vencimiento, invitación a grupo) y tabla `email_logs`; verificar con test que cada envío se registra con su resultado
+- [x] 8.1 Integrar Resend, plantillas React Email (documento, aviso de vencimiento, invitación a grupo) y tabla `email_logs`; verificar con test que cada envío se registra con su resultado
 - [ ] 8.2 Diálogo "Enviar por correo" (varios destinatarios, mensaje, vigencia) que crea el enlace temporal; verificar validación de correos inválidos y envío exitoso (mock de Resend)
-- [ ] 8.3 Manejo de fallos y reintento sin perder el enlace, y límite de envíos por usuario; verificar con test de fallo del proveedor
+- [x] 8.3 Manejo de fallos y reintento sin perder el enlace, y límite de envíos por usuario; verificar con test de fallo del proveedor
 - [ ] 8.4 Configurar SMTP de Resend en Supabase Auth para correos de verificación/reset y verificar recepción en entorno de prueba
 
 ## 9. Despliegue e integración final

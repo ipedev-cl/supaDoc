@@ -81,3 +81,27 @@ describe("expiryEmail", () => {
     expect(escapeHtml(`a&b"c'd`)).toBe("a&amp;b&quot;c&#39;d");
   });
 });
+
+import { documentEmail, groupInviteEmail } from "../email/templates";
+
+describe("plantillas de correo", () => {
+  it("el correo de documento escapa el mensaje y menciona la expiración", () => {
+    const { html, subject } = documentEmail({
+      senderName: "Ana",
+      title: "Receta",
+      message: "<img src=x onerror=alert(1)>",
+      url: "https://x.test/s/abc",
+      expiresAt: new Date("2026-12-20T00:00:00Z"),
+    });
+    expect(subject).toContain("Ana");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("https://x.test/s/abc");
+    expect(html).toContain("vence el");
+  });
+  it("la invitación a grupo incluye el enlace de registro", () => {
+    const { html, subject } = groupInviteEmail({ inviterName: "Ana", groupName: "Familia <3", registerUrl: "https://x.test/register" });
+    expect(subject).toContain("Familia");
+    expect(html).toContain("https://x.test/register");
+    expect(html).toContain("Familia &lt;3");
+  });
+});

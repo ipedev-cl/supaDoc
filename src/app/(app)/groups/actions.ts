@@ -6,6 +6,9 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { emailSchema } from "@/lib/auth/validation";
 import type { FormState } from "../../(auth)/actions";
+import { groupInviteEmail } from "@/lib/email/templates";
+import { remainingEmailQuota, sendLogged } from "@/lib/email/send-logged";
+import { headers } from "next/headers";
 
 const nameSchema = z.string().trim().min(1, "Indica un nombre").max(80, "Máximo 80 caracteres");
 const idSchema = z.string().uuid();
@@ -43,7 +46,7 @@ export async function addMember(_: FormState, formData: FormData): Promise<FormS
   const { supabase } = await currentUser();
   const { data: found } = await supabase.rpc("lookup_user_by_email", { p_email: email.data });
   const target = found?.[0];
-  if (!target) return { error: "No hay un usuario registrado con ese correo" };
+  if (!target) return inviteByEmail(supabase, groupId.data, email.data);
 
   const { error } = await supabase
     .from("group_members")
@@ -91,4 +94,47 @@ export async function deleteGroup(formData: FormData) {
   const { supabase } = await currentUser();
   await supabase.from("groups").delete().eq("id", groupId.data);
   redirect("/groups");
+}
+
+async function inviteByEmail(supabase: Awaited<ReturnType<typeof createClient>>, groupId: string, email: string): Promise<FormState> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  if ((await remainingEmailQuota(supabase, user.id)) < 1) {
+    return { error: "Límite de envíos alcanzado. Inténtalo más tarde." };
+  }
+
+  const { error } = await supabase.from("group_invites").insert({ group_id: groupId, email, invited_by: user.id });
+  if (error) {
+    return { error: error.code === "23505" ? "Ya invitaste a esa persona" : "No tienes permiso para invitar" };
+  }
+
+  const [{ data: group }, { data: me }] = await Promise.all([
+    supabase.from("groups").select("name").eq("id", groupId).maybeSingle(),
+    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+  ]);
+  const h = await headers();
+  const origin = process.env.APP_URL ?? h.get("origin") ?? `https://${h.get("host")}`;
+  const { subject, html } = groupInviteEmail({
+    inviterName: me?.display_name ?? "",
+    groupName: group?.name ?? "un grupo",
+    registerUrl: `${origin}/register`,
+  });
+  const ok = await sendLogged(supabase, { senderId: user.id, kind: "group_invite", to: email, subject, html });
+
+  revalidatePath(`/groups/${groupId}`);
+  return ok
+    ? { message: "Esa persona no tiene cuenta: le enviamos una invitación. Entrará al grupo al verificar su correo." }
+    : { error: "Se registró la invitación, pero no se pudo enviar el correo. Avísale por otro medio." };
+}
+
+export async function cancelInvite(formData: FormData) {
+  const inviteId = idSchema.safeParse(formData.get("inviteId"));
+  const groupId = idSchema.safeParse(formData.get("groupId"));
+  if (!inviteId.success || !groupId.success) return;
+  const { supabase } = await currentUser();
+  await supabase.from("group_invites").delete().eq("id", inviteId.data);
+  revalidatePath(`/groups/${groupId.data}`);
 }

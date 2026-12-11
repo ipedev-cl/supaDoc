@@ -9,6 +9,7 @@ import { getExpiryStatus, nowMs, todayIso } from "@/lib/documents/status";
 import { atLeast, grantablePermissions } from "@/lib/documents/permissions";
 import { ShareDialog, type ShareRow } from "@/components/share-dialog";
 import { ShareLinks, type LinkRow } from "@/components/share-links";
+import { EmailForm, type EmailLogRow } from "@/components/email-form";
 import { deleteDocument } from "../actions";
 
 export const metadata = { title: "Documento · SupaDoc" };
@@ -36,9 +37,17 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   let shares: ShareRow[] = [];
   let groups: { id: string; name: string }[] = [];
   let links: LinkRow[] = [];
+  let emailLogs: EmailLogRow[] = [];
   if (canShare) {
     shares = ((await supabase.rpc("list_document_shares", { p_doc: id })).data ?? []) as ShareRow[];
     groups = (await supabase.from("groups").select("id, name").order("name")).data ?? [];
+    emailLogs = ((await supabase
+      .from("email_logs")
+      .select("id, recipient, status, error, created_at")
+      .eq("document_id", id)
+      .eq("kind", "document")
+      .order("created_at", { ascending: false })
+      .limit(10)).data ?? []) as EmailLogRow[];
     links = ((await supabase
       .from("share_links")
       .select("id, expires_at, revoked_at, max_views, view_count, allow_download, created_at")
@@ -98,6 +107,13 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
         <section>
           <h2 className="mb-3 font-medium">Enlace público temporal</h2>
           <ShareLinks docId={doc.id} links={links} now={nowMs()} />
+        </section>
+      )}
+
+      {canShare && (
+        <section>
+          <h2 className="mb-3 font-medium">Enviar por correo</h2>
+          <EmailForm docId={doc.id} logs={emailLogs} />
         </section>
       )}
 
