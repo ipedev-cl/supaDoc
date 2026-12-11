@@ -46,10 +46,9 @@ describe("proxy sin configuración de Supabase", () => {
   it("deja pasar rutas públicas y redirige las privadas a /login?error=config", async () => {
     const { NextRequest } = await import("next/server");
     const { updateSession } = await import("../supabase/session");
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const names = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_URL", "SUPABASE_ANON_KEY"];
+    const saved = names.map((n) => process.env[n]);
+    names.forEach((n) => delete process.env[n]);
     try {
       const pub = await updateSession(new NextRequest("http://localhost/"));
       expect(pub.status).toBe(200);
@@ -57,8 +56,29 @@ describe("proxy sin configuración de Supabase", () => {
       expect(priv.status).toBe(307);
       expect(priv.headers.get("location")).toContain("/login?error=config");
     } finally {
-      if (url) process.env.NEXT_PUBLIC_SUPABASE_URL = url;
-      if (key) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
+      names.forEach((n, i) => {
+        if (saved[i] !== undefined) process.env[n] = saved[i];
+      });
+    }
+  });
+});
+
+describe("getSupabaseEnv", () => {
+  it("acepta SUPABASE_URL/SUPABASE_ANON_KEY como alternativa", async () => {
+    const { getSupabaseEnv } = await import("../supabase/config");
+    const names = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_URL", "SUPABASE_ANON_KEY"];
+    const saved = names.map((n) => process.env[n]);
+    names.forEach((n) => delete process.env[n]);
+    try {
+      expect(getSupabaseEnv()).toBeNull();
+      process.env.SUPABASE_URL = "https://x.supabase.co";
+      process.env.SUPABASE_ANON_KEY = "k";
+      expect(getSupabaseEnv()).toEqual({ url: "https://x.supabase.co", key: "k" });
+    } finally {
+      names.forEach((n, i) => {
+        if (saved[i] === undefined) delete process.env[n];
+        else process.env[n] = saved[i];
+      });
     }
   });
 });
