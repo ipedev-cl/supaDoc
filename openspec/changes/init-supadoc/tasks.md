@@ -26,13 +26,13 @@
 
 - [x] 4.1 Bucket privado `documents` con límite 50 MB, MIME permitidos y políticas de `storage.objects` basadas en `effective_permission`; verificar con tests que un tercero no lee ni escribe objetos ajenos
 - [x] 4.2 Flujo de carga (validación Zod cliente/servidor, ruta `{owner}/{doc}/{file}`) y verificar rechazo de tipo/tamaño inválidos
-- [ ] 4.3 Listado con búsqueda por título/etiqueta y filtros por tipo y vigencia; verificar que solo aparecen documentos accesibles
+- [x] 4.3 Listado con búsqueda por título/etiqueta y filtros por tipo y vigencia; verificar que solo aparecen documentos accesibles
 - [ ] 4.4 Detalle con vista previa (PDF/imagen), descarga por URL firmada de vida corta y edición de metadatos según permiso; verificar con e2e para permisos view/download/edit
 - [ ] 4.5 Eliminación (archivo, comparticiones, enlaces) y verificar que no quedan objetos ni filas huérfanas
 
 ## 5. Expiración y avisos (document-expiration)
 
-- [ ] 5.1 Campo `expires_at` opcional y `reminder_days` en formularios; vista/función de estado derivado; verificar con tests unitarios de los cuatro estados y bordes de fecha
+- [x] 5.1 Campo `expires_at` opcional y `reminder_days` en formularios; vista/función de estado derivado; verificar con tests unitarios de los cuatro estados y bordes de fecha
 - [ ] 5.2 Indicadores de estado y filtro por vigencia en la UI; verificar con e2e
 - [ ] 5.3 Tabla `expiry_notifications` y Route Handler de cron protegido por `CRON_SECRET` que envía avisos idempotentes; verificar que dos ejecuciones seguidas envían un solo correo
 - [ ] 5.4 `vercel.json` con cron diario y preferencia de aviso por usuario (días o desactivado); verificar que con aviso desactivado no se envía

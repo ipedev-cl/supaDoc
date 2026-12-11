@@ -43,3 +43,12 @@ El **propietario** siempre tiene `admin`. Nadie puede cambiar el propietario (`o
 | Ajeno no ve; `download` no edita; `edit` no cambia propietario; no crear a nombre de otro; solo `admin` elimina; `anon` denegado | `RLS de documentos` |
 | `edit` no comparte; sin escalada; salir del grupo retira acceso | `RLS de comparticiones` |
 | Creador = admin; solo admins gestionan miembros; grupos ajenos ocultos; búsqueda por correo | `grupos` |
+
+## Limitación conocida: `view` frente a `download`
+
+La base de datos y Storage solo distinguen "puede leer el archivo". Para mostrar la vista previa de un PDF o imagen hay que entregar sus bytes, así que un usuario con `view` técnicamente recibe el contenido. La diferencia se aplica en la aplicación:
+
+- La ruta `/documents/[id]/file` (descarga con `Content-Disposition`) exige `download` o superior.
+- La interfaz solo muestra el botón "Descargar" a quien tiene `download` o más.
+
+Si en el futuro se necesita impedir que un usuario `view` guarde el archivo, habría que servir la vista previa como imágenes renderizadas (sin el original) o con marca de agua.

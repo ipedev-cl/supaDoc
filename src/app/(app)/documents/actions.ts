@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { DOC_TYPE_VALUES } from "@/lib/documents/types";
 import { parseTags, sanitizeFileName, uploadMetaSchema, type UploadMeta } from "@/lib/documents/validation";
 
 export type PrepareResult =
@@ -75,4 +77,65 @@ export async function finalizeUpload(docId: string): Promise<{ error?: string }>
 export async function cancelUpload(docId: string) {
   const supabase = await createClient();
   await supabase.from("documents").delete().eq("id", docId);
+}
+
+export type EditState = { error?: string; message?: string } | undefined;
+
+
+const editSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(1, "Indica un título").max(200),
+  docType: z.enum(DOC_TYPE_VALUES),
+  description: z.string().trim().max(2000).optional(),
+  issuedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  tags: z.string().optional(),
+  reminderDays: z.coerce.number().int().min(0).max(365).optional().or(z.literal("")),
+});
+
+export async function updateDocument(_: EditState, formData: FormData): Promise<EditState> {
+  const parsed = editSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("documents")
+    .update({
+      title: d.title,
+      doc_type: d.docType,
+      description: d.description || null,
+      issued_at: d.issuedAt || null,
+      expires_at: d.expiresAt || null, // vacío = sin vencimiento
+      tags: parseTags(d.tags),
+      reminder_days: d.reminderDays === "" || d.reminderDays === undefined ? null : d.reminderDays,
+    })
+    .eq("id", d.id)
+    .select("id");
+  // RLS no lanza error cuando no hay permiso: simplemente no actualiza filas
+  if (error || !data || data.length === 0) return { error: "No tienes permiso para editar este documento" };
+
+  revalidatePath(`/documents/${d.id}`);
+  revalidatePath("/dashboard");
+  return { message: "Cambios guardados" };
+}
+
+export async function deleteDocument(formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  if (!id.success) return;
+
+  const supabase = await createClient();
+  const { data: doc } = await supabase.from("documents").select("id, storage_path").eq("id", id.data).maybeSingle();
+  if (!doc) return;
+
+  // Primero el archivo (requiere permiso admin) y luego la fila; comparticiones y enlaces caen en cascada.
+  if (doc.storage_path) {
+    const { error } = await supabase.storage.from("documents").remove([doc.storage_path]);
+    if (error) return;
+  }
+  const { data: deleted } = await supabase.from("documents").delete().eq("id", doc.id).select("id");
+  if (!deleted || deleted.length === 0) return;
+
+  revalidatePath("/dashboard");
+  redirect("/dashboard");
 }

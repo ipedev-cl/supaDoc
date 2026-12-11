@@ -246,3 +246,20 @@ describe("Storage de documentos", () => {
     expect(await count("select count(*)::int as n from storage.objects")).toBe(0);
   });
 });
+
+describe("eliminación de documentos", () => {
+  it("al eliminar un documento se borran sus comparticiones (sin filas huérfanas)", async () => {
+    const doc = "20000000-0000-0000-0000-0000000000f6";
+    await db.exec(`
+      insert into public.documents (id, owner_id, title) values ('${doc}', '${A}', 'Temporal');
+      insert into public.document_shares (document_id, grantee_user_id, permission, created_by)
+        values ('${doc}', '${C}', 'view', '${A}');
+    `);
+    expect(await count(`select count(*)::int as n from public.document_shares where document_id = '${doc}'`)).toBe(1);
+    await asUser(db, A, async () => {
+      await db.query(`delete from public.documents where id = '${doc}'`);
+    });
+    expect(await count(`select count(*)::int as n from public.documents where id = '${doc}'`)).toBe(0);
+    expect(await count(`select count(*)::int as n from public.document_shares where document_id = '${doc}'`)).toBe(0);
+  });
+});
