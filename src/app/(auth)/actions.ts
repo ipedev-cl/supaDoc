@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { CONFIG_ERROR_MESSAGE, isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   emailSchema,
   loginSchema,
@@ -19,6 +20,7 @@ async function origin() {
 }
 
 export async function register(_: FormState, formData: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: CONFIG_ERROR_MESSAGE };
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
@@ -39,6 +41,7 @@ export async function register(_: FormState, formData: FormData): Promise<FormSt
 }
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: CONFIG_ERROR_MESSAGE };
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: "Correo o contraseña incorrectos" };
 
@@ -56,6 +59,7 @@ export async function logout() {
 }
 
 export async function requestPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
+  if (!isSupabaseConfigured()) return { error: CONFIG_ERROR_MESSAGE };
   const email = emailSchema.safeParse(formData.get("email"));
   if (email.success) {
     const supabase = await createClient();

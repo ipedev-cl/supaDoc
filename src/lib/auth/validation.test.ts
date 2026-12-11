@@ -41,3 +41,24 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/login-evil")).toBe(false);
   });
 });
+
+describe("proxy sin configuración de Supabase", () => {
+  it("deja pasar rutas públicas y redirige las privadas a /login?error=config", async () => {
+    const { NextRequest } = await import("next/server");
+    const { updateSession } = await import("../supabase/session");
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    try {
+      const pub = await updateSession(new NextRequest("http://localhost/"));
+      expect(pub.status).toBe(200);
+      const priv = await updateSession(new NextRequest("http://localhost/dashboard"));
+      expect(priv.status).toBe(307);
+      expect(priv.headers.get("location")).toContain("/login?error=config");
+    } finally {
+      if (url) process.env.NEXT_PUBLIC_SUPABASE_URL = url;
+      if (key) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = key;
+    }
+  });
+});

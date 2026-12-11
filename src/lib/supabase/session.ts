@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isSupabaseConfigured } from "./config";
 
 /** Rutas accesibles sin sesión. */
 export const PUBLIC_PATHS = ["/", "/login", "/register", "/forgot-password", "/auth", "/s"];
@@ -10,6 +11,16 @@ export function isPublicPath(pathname: string) {
 
 /** Refresca la sesión y redirige a /login si la ruta es privada y no hay usuario. */
 export async function updateSession(request: NextRequest) {
+  // Sin configuración no se puede validar sesión: las rutas públicas siguen disponibles y las privadas van al login.
+  if (!isSupabaseConfigured()) {
+    if (isPublicPath(request.nextUrl.pathname)) return NextResponse.next({ request });
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("error", "config");
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

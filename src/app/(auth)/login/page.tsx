@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
+import { CONFIG_ERROR_MESSAGE } from "@/lib/supabase/config";
 import { login } from "../actions";
 
 export const metadata = { title: "Iniciar sesión · SupaDoc" };
@@ -16,7 +17,9 @@ export default async function LoginPage({
       <h1 className="text-xl font-semibold">Iniciar sesión</h1>
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          El enlace no es válido o expiró. Inténtalo de nuevo.
+          {error === "config"
+            ? CONFIG_ERROR_MESSAGE
+            : "El enlace no es válido o expiró. Inténtalo de nuevo."}
         </p>
       )}
       <AuthForm
