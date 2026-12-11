@@ -30,6 +30,14 @@ function configRedirect(request: NextRequest) {
 }
 
 async function refreshSession(request: NextRequest) {
+  // Si Supabase envía el código a la raíz (Site URL mal configurada), lo reenviamos al callback.
+  const { pathname: current, searchParams } = request.nextUrl;
+  if (current === "/" && searchParams.has("code")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   // Sin configuración no se puede validar sesión: las rutas públicas siguen disponibles y las privadas van al login.
   const env = getSupabaseEnv();
   if (!env) return configRedirect(request);

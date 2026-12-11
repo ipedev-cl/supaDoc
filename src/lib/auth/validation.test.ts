@@ -93,3 +93,21 @@ describe("normalizeSupabaseUrl", () => {
     expect(n(undefined)).toBeNull();
   });
 });
+
+describe("código de confirmación en la raíz", () => {
+  it("redirige /?code= a /auth/callback", async () => {
+    const { NextRequest } = await import("next/server");
+    const { updateSession } = await import("../supabase/session");
+    const saved = [process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY];
+    process.env.SUPABASE_URL = "https://x.supabase.co";
+    process.env.SUPABASE_ANON_KEY = "k".repeat(30);
+    try {
+      const res = await updateSession(new NextRequest("http://localhost/?code=abc"));
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toBe("http://localhost/auth/callback?code=abc");
+    } finally {
+      if (saved[0] === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = saved[0];
+      if (saved[1] === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = saved[1];
+    }
+  });
+});
