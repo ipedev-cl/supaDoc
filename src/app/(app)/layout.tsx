@@ -22,6 +22,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard" className="font-bold">
             SupaDoc
           </Link>
+          <Link href="/documents/new" className="text-sm underline">
+            Subir
+          </Link>
           <Link href="/groups" className="text-sm underline">
             Grupos
           </Link>
