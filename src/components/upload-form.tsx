@@ -33,6 +33,7 @@ export function UploadForm() {
       issuedAt: str("issuedAt"),
       expiresAt: str("expiresAt"),
       tags: str("tags"),
+      reminderDays: str("reminderDays") ? Number(str("reminderDays")) : undefined,
       fileName: file.name,
       mimeType: file.type as (typeof ALLOWED_MIME_TYPES)[number],
       sizeBytes: file.size,
@@ -93,6 +94,10 @@ export function UploadForm() {
           <Label htmlFor="expiresAt">Fecha de expiración (opcional)</Label>
           <Input id="expiresAt" name="expiresAt" type="date" />
         </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="reminderDays">Días de aviso antes de vencer (opcional, por defecto 30)</Label>
+        <Input id="reminderDays" name="reminderDays" type="number" min={0} max={365} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="description">Descripción (opcional)</Label>

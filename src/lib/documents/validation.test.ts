@@ -29,6 +29,15 @@ describe("uploadMetaSchema", () => {
   });
 });
 
+describe("días de aviso", () => {
+  it("es opcional y se limita entre 0 y 365", () => {
+    expect(uploadMetaSchema.parse({ ...base, reminderDays: 15 }).reminderDays).toBe(15);
+    expect(uploadMetaSchema.parse(base).reminderDays).toBeUndefined();
+    expect(uploadMetaSchema.safeParse({ ...base, reminderDays: -1 }).success).toBe(false);
+    expect(uploadMetaSchema.safeParse({ ...base, reminderDays: 400 }).success).toBe(false);
+  });
+});
+
 describe("parseTags", () => {
   it("normaliza, deduplica y limita", () => {
     expect(parseTags("Familia, familia , Salud,,")).toEqual(["familia", "salud"]);

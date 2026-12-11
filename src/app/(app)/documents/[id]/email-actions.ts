@@ -97,3 +97,14 @@ export async function sendDocumentByEmail(_: EmailState, formData: FormData): Pr
   }
   return { message: `Enviado a ${sent} destinatario(s).` };
 }
+
+/** Reintenta un envío fallido: crea un enlace nuevo (3 días, solo ver) y lo envía al mismo destinatario. */
+export async function retryDocumentEmail(formData: FormData) {
+  const docId = formData.get("docId")?.toString() ?? "";
+  const recipient = formData.get("recipient")?.toString() ?? "";
+  const fd = new FormData();
+  fd.set("docId", docId);
+  fd.set("recipients", recipient);
+  fd.set("days", "3");
+  await sendDocumentByEmail(undefined, fd);
+}

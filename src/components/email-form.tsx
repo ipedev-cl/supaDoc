@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { sendDocumentByEmail, type EmailState } from "@/app/(app)/documents/[id]/email-actions";
+import { retryDocumentEmail, sendDocumentByEmail, type EmailState } from "@/app/(app)/documents/[id]/email-actions";
 
 export type EmailLogRow = { id: string; recipient: string; status: string; error: string | null; created_at: string };
 
@@ -62,6 +62,15 @@ export function EmailForm({ docId, logs }: { docId: string; logs: EmailLogRow[] 
             <span className={l.status === "sent" ? "text-green-700 dark:text-green-400" : "text-red-600"}>
               {l.status === "sent" ? "Enviado" : "Fallido"} · {new Date(l.created_at).toLocaleString("es-CL")}
             </span>
+            {l.status === "failed" && (
+              <form action={retryDocumentEmail}>
+                <input type="hidden" name="docId" value={docId} />
+                <input type="hidden" name="recipient" value={l.recipient} />
+                <Button type="submit" variant="outline" size="sm">
+                  Reintentar
+                </Button>
+              </form>
+            )}
           </div>
         ))}
       </div>

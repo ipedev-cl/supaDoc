@@ -29,6 +29,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
     .eq("group_id", id)
     .order("created_at");
 
+  const adminCount = members?.filter((m) => m.role === "admin").length ?? 0;
   const isAdmin = members?.some((m) => m.user_id === user!.id && m.role === "admin") ?? false;
 
   return (
@@ -46,6 +47,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           {members?.map((m) => {
             const profile = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
             const isSelf = m.user_id === user!.id;
+            const isLastAdmin = m.role === "admin" && adminCount === 1;
             return (
               <li key={m.user_id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                 <div className="flex-1">
@@ -54,7 +56,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                     {profile?.email} · {m.role === "admin" ? "Administrador" : "Miembro"}
                   </p>
                 </div>
-                {isAdmin && (
+                {isLastAdmin && (
+                  <span className="text-xs text-neutral-600 dark:text-neutral-400">Último administrador</span>
+                )}
+                {isAdmin && !isLastAdmin && (
                   <form action={setMemberRole}>
                     <input type="hidden" name="groupId" value={id} />
                     <input type="hidden" name="userId" value={m.user_id} />
@@ -64,7 +69,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
                     </Button>
                   </form>
                 )}
-                {(isAdmin || isSelf) && (
+                {(isAdmin || isSelf) && !isLastAdmin && (
                   <form action={removeMember}>
                     <input type="hidden" name="groupId" value={id} />
                     <input type="hidden" name="userId" value={m.user_id} />

@@ -633,3 +633,42 @@ describe("revisión de seguridad", () => {
     });
   });
 });
+
+describe("último administrador de un grupo", () => {
+  const A1 = "00000000-0000-0000-0000-0000000000ab";
+  const A2 = "00000000-0000-0000-0000-0000000000bb";
+  const G1 = "10000000-0000-0000-0000-0000000000ab";
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into auth.users (id, email) values ('${A1}', 'adm-1@test.dev'), ('${A2}', 'adm-2@test.dev');
+      insert into public.groups (id, name, created_by) values ('${G1}', 'Solo uno', '${A1}');
+      insert into public.group_members (group_id, user_id) values ('${G1}', '${A2}');
+    `);
+  });
+
+  it("el único administrador no puede salir ni ser degradado", async () => {
+    await asUser(db, A1, async () => {
+      await expect(db.query(`delete from public.group_members where group_id = '${G1}' and user_id = '${A1}'`)).rejects.toThrow(/sin administradores/);
+    });
+    await asUser(db, A1, async () => {
+      await expect(db.query(`update public.group_members set role = 'member' where group_id = '${G1}' and user_id = '${A1}'`)).rejects.toThrow(/sin administradores/);
+    });
+  });
+
+  it("con otro administrador sí puede salir", async () => {
+    await asUser(db, A1, async () => {
+      await db.query(`update public.group_members set role = 'admin' where group_id = '${G1}' and user_id = '${A2}'`);
+      await db.query(`delete from public.group_members where group_id = '${G1}' and user_id = '${A1}'`);
+    });
+    expect(await count(`select count(*)::int as n from public.group_members where group_id = '${G1}'`)).toBe(1);
+  });
+
+  it("eliminar el grupo completo sigue funcionando (borrado en cascada)", async () => {
+    await asUser(db, A2, async () => {
+      await db.query(`delete from public.groups where id = '${G1}'`);
+    });
+    expect(await count(`select count(*)::int as n from public.groups where id = '${G1}'`)).toBe(0);
+    expect(await count(`select count(*)::int as n from public.group_members where group_id = '${G1}'`)).toBe(0);
+  });
+});

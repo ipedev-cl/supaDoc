@@ -38,6 +38,7 @@ export async function prepareUpload(input: UploadMeta): Promise<PrepareResult> {
     issued_at: m.issuedAt ?? null,
     expires_at: m.expiresAt ?? null,
     tags: parseTags(m.tags),
+    reminder_days: m.reminderDays ?? null,
     storage_path: path,
     mime_type: m.mimeType,
     size_bytes: m.sizeBytes,

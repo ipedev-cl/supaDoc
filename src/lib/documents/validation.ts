@@ -14,6 +14,7 @@ export const uploadMetaSchema = z.object({
   issuedAt: optionalDate,
   expiresAt: optionalDate,
   tags: z.string().optional(),
+  reminderDays: z.number().int().min(0, "Los días de aviso no pueden ser negativos").max(365, "Máximo 365 días de aviso").optional(),
   fileName: z.string().min(1).max(255),
   mimeType: z.enum(ALLOWED_MIME_TYPES, { message: "Solo se permiten PDF, JPG, PNG o WEBP" }),
   sizeBytes: z
