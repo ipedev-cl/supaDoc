@@ -582,3 +582,54 @@ describe("registro de correos e invitaciones a grupo", () => {
     });
   });
 });
+
+describe("revisión de seguridad", () => {
+  it("todas las tablas de public tienen RLS habilitada", async () => {
+    const r = await db.query<{ tablename: string }>(
+      "select tablename from pg_tables where schemaname = 'public' and not rowsecurity",
+    );
+    expect(r.rows.map((x) => x.tablename)).toEqual([]);
+  });
+
+  it("anon no tiene ningún privilegio sobre las tablas de public", async () => {
+    const r = await db.query<{ t: string }>(
+      `select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and (has_table_privilege('anon', c.oid, 'select')
+           or has_table_privilege('anon', c.oid, 'insert')
+           or has_table_privilege('anon', c.oid, 'update')
+           or has_table_privilege('anon', c.oid, 'delete'))`,
+    );
+    expect(r.rows.map((x) => x.t)).toEqual([]);
+  });
+
+  it("ninguna función SECURITY DEFINER sin search_path fijo", async () => {
+    const r = await db.query<{ proname: string }>(
+      `select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.prosecdef
+         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`,
+    );
+    expect(r.rows.map((x) => x.proname)).toEqual([]);
+  });
+
+  it("no se puede compartir con un grupo del que no se es miembro", async () => {
+    const OWN = "00000000-0000-0000-0000-0000000000a3";
+    const OTHER_OWNER = "00000000-0000-0000-0000-0000000000b3";
+    const FOREIGN_GROUP = "10000000-0000-0000-0000-0000000000b3";
+    const MY_GROUP = "10000000-0000-0000-0000-0000000000a3";
+    const D3 = "20000000-0000-0000-0000-0000000000a3";
+    await db.exec(`
+      insert into auth.users (id, email) values ('${OWN}', 'sec-a@test.dev'), ('${OTHER_OWNER}', 'sec-b@test.dev');
+      insert into public.groups (id, name, created_by) values ('${FOREIGN_GROUP}', 'Ajeno', '${OTHER_OWNER}'), ('${MY_GROUP}', 'Mio', '${OWN}');
+      insert into public.documents (id, owner_id, title) values ('${D3}', '${OWN}', 'Doc sec');
+    `);
+    await asUser(db, OWN, async () => {
+      await expect(
+        db.query(`insert into public.document_shares (document_id, grantee_group_id, permission, created_by) values ('${D3}', '${FOREIGN_GROUP}', 'view', '${OWN}')`),
+      ).rejects.toThrow();
+      await db.query(
+        `insert into public.document_shares (document_id, grantee_group_id, permission, created_by) values ('${D3}', '${MY_GROUP}', 'view', '${OWN}')`,
+      );
+    });
+  });
+});

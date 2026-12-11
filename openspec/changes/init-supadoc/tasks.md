@@ -62,4 +62,4 @@
 - [ ] 9.1 Provisionar proyecto Supabase, aplicar migraciones y configurar variables y dominio verificado en Resend; verificar `supabase db push` sin errores
 - [ ] 9.2 Desplegar en Vercel con variables de entorno y cron; verificar que el despliegue de producción carga y el cron responde 200 con `CRON_SECRET`
 - [ ] 9.3 Ejecutar la suite e2e completa contra el entorno de staging/producción (subir, compartir, enlace público, revocar, aviso de vencimiento) y verificar que pasa
-- [ ] 9.4 Revisión de seguridad: ningún bucket público, service-role ausente del bundle del cliente, RLS habilitada en todas las tablas; verificar con checklist documentado en `docs/security.md`
+- [x] 9.4 Revisión de seguridad: ningún bucket público, service-role ausente del bundle del cliente, RLS habilitada en todas las tablas; verificar con checklist documentado en `docs/security.md`
