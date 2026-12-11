@@ -82,3 +82,14 @@ describe("getSupabaseEnv", () => {
     }
   });
 });
+
+describe("normalizeSupabaseUrl", () => {
+  it("normaliza y valida", async () => {
+    const { normalizeSupabaseUrl: n } = await import("../supabase/config");
+    expect(n("https://abc.supabase.co/")).toBe("https://abc.supabase.co");
+    expect(n(" \"https://abc.supabase.co/rest/v1\" ")).toBe("https://abc.supabase.co");
+    expect(n("abc.supabase.co")).toBeNull();
+    expect(n("")).toBeNull();
+    expect(n(undefined)).toBeNull();
+  });
+});

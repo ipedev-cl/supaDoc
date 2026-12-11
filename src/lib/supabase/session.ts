@@ -11,16 +11,28 @@ export function isPublicPath(pathname: string) {
 
 /** Refresca la sesión y redirige a /login si la ruta es privada y no hay usuario. */
 export async function updateSession(request: NextRequest) {
+  try {
+    return await refreshSession(request);
+  } catch (error) {
+    // Un fallo de Supabase no debe tumbar el sitio: rutas públicas siguen y las privadas van al login.
+    console.error("updateSession falló", error);
+    return configRedirect(request);
+  }
+}
+
+function configRedirect(request: NextRequest) {
+  if (isPublicPath(request.nextUrl.pathname)) return NextResponse.next({ request });
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  url.searchParams.set("error", "config");
+  return NextResponse.redirect(url);
+}
+
+async function refreshSession(request: NextRequest) {
   // Sin configuración no se puede validar sesión: las rutas públicas siguen disponibles y las privadas van al login.
   const env = getSupabaseEnv();
-  if (!env) {
-    if (isPublicPath(request.nextUrl.pathname)) return NextResponse.next({ request });
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    url.searchParams.set("error", "config");
-    return NextResponse.redirect(url);
-  }
+  if (!env) return configRedirect(request);
 
   let response = NextResponse.next({ request });
 
