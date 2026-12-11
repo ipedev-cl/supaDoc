@@ -11,7 +11,7 @@
 ## 2. Autenticación y perfiles (user-access)
 
 - [ ] 2.1 Migración de `profiles` con trigger de alta desde `auth.users` y RLS (solo titular edita); verificar con test SQL
-- [ ] 2.2 Clientes `@supabase/ssr` (servidor/cliente) y middleware de protección de rutas; verificar con test e2e que una ruta privada redirige a login
+- [x] 2.2 Clientes `@supabase/ssr` (servidor/cliente) y middleware de protección de rutas; verificar con test e2e que una ruta privada redirige a login
 - [ ] 2.3 Páginas de registro, login, logout, verificación de correo y recuperación/reset de contraseña; verificar con e2e de registro y login
 - [ ] 2.4 Página de perfil (editar nombre) y verificar que el cambio se refleja
 
