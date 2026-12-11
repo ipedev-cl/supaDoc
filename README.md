@@ -46,3 +46,13 @@ npx supabase db reset # aplica migraciones
 ## Despliegue
 
 Cada push a `main` se despliega en Vercel. Las variables de entorno se configuran en Vercel (Settings → Environment Variables).
+
+## Pruebas end-to-end contra un entorno real
+
+`e2e/flow.spec.ts` recorre subir → listar → enlace público → revocar → eliminar. Necesita una cuenta de prueba ya verificada:
+
+```bash
+E2E_EMAIL=prueba@correo.com E2E_PASSWORD=... E2E_BASE_URL=https://supa-doc.vercel.app npm run test:e2e
+```
+
+Sin esas variables se omite. Revisión de seguridad: `docs/security.md`; permisos: `docs/permissions.md`.
