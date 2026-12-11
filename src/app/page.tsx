@@ -13,6 +13,8 @@ const features = [
   },
 ];
 
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-12 px-6 py-16">
@@ -22,9 +24,14 @@ export default function Home() {
           Plataforma para administrar tus documentos digitalizados, controlar su
           vigencia y compartirlos de forma segura.
         </p>
-        <p className="w-fit rounded-full border border-neutral-300 px-3 py-1 text-sm dark:border-neutral-700">
-          En construcción
-        </p>
+        <div className="flex gap-3">
+          <Link href="/login" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900">
+            Iniciar sesión
+          </Link>
+          <Link href="/register" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">
+            Crear cuenta
+          </Link>
+        </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map((f) => (
