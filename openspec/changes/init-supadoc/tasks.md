@@ -44,10 +44,10 @@
 
 ## 7. Enlaces públicos (public-share-links)
 
-- [ ] 7.1 Migración de `share_links` (hash de token, expiración, revocación, max_views, allow_download, contadores); verificar RLS: solo quien tiene permiso "compartir" los gestiona
-- [ ] 7.2 Cliente service-role en módulo `server-only` y generación de token + hash; verificar con test unitario que el token en claro nunca se persiste
-- [ ] 7.3 Route Handler `/s/[token]`: validación atómica de vigencia/revocación/límite, respuesta genérica de no disponible, URL firmada corta; verificar con tests de enlace activo, expirado, revocado y límite alcanzado
-- [ ] 7.4 Rate limiting por origen para `/s/[token]`; verificar con test que el exceso de intentos se bloquea
+- [x] 7.1 Migración de `share_links` (hash de token, expiración, revocación, max_views, allow_download, contadores); verificar RLS: solo quien tiene permiso "compartir" los gestiona
+- [x] 7.2 Cliente service-role en módulo `server-only` y generación de token + hash; verificar con test unitario que el token en claro nunca se persiste
+- [x] 7.3 Route Handler `/s/[token]`: validación atómica de vigencia/revocación/límite, respuesta genérica de no disponible, URL firmada corta; verificar con tests de enlace activo, expirado, revocado y límite alcanzado
+- [x] 7.4 Rate limiting por origen para `/s/[token]`; verificar con test que el exceso de intentos se bloquea
 - [ ] 7.5 UI de creación/listado/revocación de enlaces (expiración obligatoria ≤30 días, opciones); verificar con e2e de crear, abrir anónimo y revocar
 
 ## 8. Envío por correo (email-delivery)

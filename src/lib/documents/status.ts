@@ -36,3 +36,6 @@ export function getExpiryStatus(
   if (days < 0) return "vencido";
   return days <= (reminderDays ?? DEFAULT_REMINDER_DAYS) ? "por_vencer" : "vigente";
 }
+
+/** Hora actual en ms (envoltorio para usarlo desde componentes sin Date.now() directo en el render). */
+export const nowMs = () => Date.now();

@@ -5,9 +5,10 @@ import { DocumentEditForm } from "@/components/document-edit-form";
 import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { docTypeLabel } from "@/lib/documents/types";
-import { getExpiryStatus, todayIso } from "@/lib/documents/status";
+import { getExpiryStatus, nowMs, todayIso } from "@/lib/documents/status";
 import { atLeast, grantablePermissions } from "@/lib/documents/permissions";
 import { ShareDialog, type ShareRow } from "@/components/share-dialog";
+import { ShareLinks, type LinkRow } from "@/components/share-links";
 import { deleteDocument } from "../actions";
 
 export const metadata = { title: "Documento · SupaDoc" };
@@ -34,9 +35,15 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
 
   let shares: ShareRow[] = [];
   let groups: { id: string; name: string }[] = [];
+  let links: LinkRow[] = [];
   if (canShare) {
     shares = ((await supabase.rpc("list_document_shares", { p_doc: id })).data ?? []) as ShareRow[];
     groups = (await supabase.from("groups").select("id, name").order("name")).data ?? [];
+    links = ((await supabase
+      .from("share_links")
+      .select("id, expires_at, revoked_at, max_views, view_count, allow_download, created_at")
+      .eq("document_id", id)
+      .order("created_at", { ascending: false })).data ?? []) as LinkRow[];
   }
 
   const preview = doc.storage_path
@@ -85,6 +92,13 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       {preview && doc.mime_type?.startsWith("image/") && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={preview} alt={doc.title} className="max-h-[70vh] max-w-full rounded-lg border object-contain" />
+      )}
+
+      {canShare && (
+        <section>
+          <h2 className="mb-3 font-medium">Enlace público temporal</h2>
+          <ShareLinks docId={doc.id} links={links} now={nowMs()} />
+        </section>
       )}
 
       {canEdit && (

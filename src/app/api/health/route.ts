@@ -10,6 +10,9 @@ export async function GET() {
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
     supabaseUrl: !rawUrl ? "faltante" : normalizeSupabaseUrl(rawUrl) ? "ok" : "formato inválido (debe ser https://<ref>.supabase.co)",
     supabaseKey: !rawKey ? "faltante" : rawKey.trim().length < 20 ? "demasiado corta" : "ok",
+    serviceRole: process.env.SUPABASE_SERVICE_ROLE_KEY ? "presente" : "faltante",
+    cronSecret: (process.env.CRON_SECRET?.length ?? 0) >= 16 ? "presente" : "faltante o corto",
+    resend: process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL ? "presente" : "faltante",
     variablesDetectadas: [
       "NEXT_PUBLIC_SUPABASE_URL",
       "NEXT_PUBLIC_SUPABASE_ANON_KEY",

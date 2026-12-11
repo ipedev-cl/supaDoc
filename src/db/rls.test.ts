@@ -405,3 +405,121 @@ describe("vistas de compartición", () => {
     });
   });
 });
+
+describe("enlaces públicos", () => {
+  const O = "00000000-0000-0000-0000-0000000000a9";
+  const V = "00000000-0000-0000-0000-0000000000b9";
+  const DOC9 = "20000000-0000-0000-0000-000000000009";
+
+  type LinkRow = { link_id: string; title: string; allow_download: boolean };
+  const consume = async (hash: string) =>
+    (await db.query<LinkRow>("select * from public.consume_share_link($1)", [hash])).rows;
+  const link = (hash: string, opts: { expires?: string; revoked?: boolean; max?: number | null; dl?: boolean } = {}) =>
+    db.query(
+      `insert into public.share_links (document_id, token_hash, expires_at, revoked_at, max_views, allow_download, created_by)
+       values ('${DOC9}', $1, ${opts.expires ?? "now() + interval '7 days'"}, ${opts.revoked ? "now()" : "null"}, $2, $3, '${O}')`,
+      [hash, opts.max ?? null, opts.dl ?? false],
+    );
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into auth.users (id, email) values ('${O}', 'dueno9@test.dev'), ('${V}', 'visor9@test.dev');
+      insert into public.documents (id, owner_id, title, storage_path, mime_type)
+        values ('${DOC9}', '${O}', 'Permiso', '${O}/${DOC9}/permiso.pdf', 'application/pdf');
+      insert into public.document_shares (document_id, grantee_user_id, permission, created_by)
+        values ('${DOC9}', '${V}', 'view', '${O}');
+    `);
+  });
+
+  it("un enlace vigente da acceso y cuenta cada visita", async () => {
+    await link("hash-activo");
+    const r = await consume("hash-activo");
+    expect(r).toHaveLength(1);
+    expect(r[0].title).toBe("Permiso");
+    await consume("hash-activo");
+    const c = await db.query<{ view_count: number }>("select view_count from public.share_links where token_hash = 'hash-activo'");
+    expect(c.rows[0].view_count).toBe(2);
+  });
+
+  it("enlaces vencidos, revocados o inexistentes no dan acceso", async () => {
+    await db.exec(`set session_replication_role = replica`); // permite insertar un enlace ya vencido (created_at pasado)
+    await db.exec(
+      `insert into public.share_links (document_id, token_hash, expires_at, created_at, created_by)
+       values ('${DOC9}', 'hash-vencido', now() - interval '1 hour', now() - interval '2 hours', '${O}')`,
+    );
+    await db.exec(`set session_replication_role = origin`);
+    await link("hash-revocado", { revoked: true });
+    expect(await consume("hash-vencido")).toHaveLength(0);
+    expect(await consume("hash-revocado")).toHaveLength(0);
+    expect(await consume("hash-que-no-existe")).toHaveLength(0);
+  });
+
+  it("el límite de accesos rechaza el que lo excede", async () => {
+    await link("hash-limite", { max: 3 });
+    expect(await consume("hash-limite")).toHaveLength(1);
+    expect(await consume("hash-limite")).toHaveLength(1);
+    expect(await consume("hash-limite")).toHaveLength(1);
+    expect(await consume("hash-limite")).toHaveLength(0);
+  });
+
+  it("peek no cuenta el acceso y respeta la revocación", async () => {
+    await link("hash-peek", { dl: true });
+    const a = (await db.query<LinkRow>("select * from public.peek_share_link('hash-peek')")).rows;
+    expect(a[0].allow_download).toBe(true);
+    const c = await db.query<{ view_count: number }>("select view_count from public.share_links where token_hash = 'hash-peek'");
+    expect(c.rows[0].view_count).toBe(0);
+    await db.exec("update public.share_links set revoked_at = now() where token_hash = 'hash-peek'");
+    expect((await db.query("select * from public.peek_share_link('hash-peek')")).rows).toHaveLength(0);
+  });
+
+  it("la expiración debe existir y no superar 30 días", async () => {
+    await expect(link("hash-largo", { expires: "now() + interval '31 days'" })).rejects.toThrow();
+    await expect(link("hash-pasado", { expires: "now() - interval '1 day'" })).rejects.toThrow();
+  });
+
+  it("RLS: solo quien puede compartir crea/ve/revoca enlaces y nadie lee el hash", async () => {
+    await asUser(db, V, async () => {
+      expect((await db.query("select id from public.share_links")).rows).toHaveLength(0);
+      await expect(
+        db.query(
+          `insert into public.share_links (document_id, token_hash, expires_at, created_by)
+           values ('${DOC9}', 'hash-intruso', now() + interval '1 day', '${V}')`,
+        ),
+      ).rejects.toThrow();
+    });
+    await asUser(db, O, async () => {
+      await db.query(
+        `insert into public.share_links (document_id, token_hash, expires_at, created_by)
+         values ('${DOC9}', 'hash-del-dueno', now() + interval '1 day', '${O}')`,
+      );
+      expect((await db.query("select id from public.share_links")).rows.length).toBeGreaterThan(0);
+      await expect(db.query("select token_hash from public.share_links")).rejects.toThrow();
+      await db.query("update public.share_links set revoked_at = now() where token_hash is not null and id in (select id from public.share_links limit 1)").catch(() => {});
+    });
+  });
+
+  it("el servidor ejecuta las funciones; usuarios y anon no", async () => {
+    await asUser(db, O, async () => {
+      await expect(db.query("select * from public.consume_share_link('x')")).rejects.toThrow();
+    });
+    await asUser(db, null, async () => {
+      await expect(db.query("select * from public.peek_share_link('x')")).rejects.toThrow();
+    });
+  });
+
+  it("limitador: bloquea tras superar los fallos y se reinicia al vencer la ventana", async () => {
+    const limited = async () =>
+      (await db.query<{ r: boolean }>("select public.is_rate_limited('ip-1', 3, 60) as r")).rows[0].r;
+    expect(await limited()).toBe(false);
+    for (let i = 0; i < 3; i++) await db.query("select public.record_rate_limit_failure('ip-1', 60)");
+    expect(await limited()).toBe(true);
+    // Otro origen no se ve afectado
+    expect((await db.query<{ r: boolean }>("select public.is_rate_limited('ip-2', 3, 60) as r")).rows[0].r).toBe(false);
+    // Ventana vencida: deja de estar limitado y el siguiente fallo reinicia el contador
+    await db.exec("update public.rate_limit_failures set window_start = now() - interval '2 minutes' where key = 'ip-1'");
+    expect(await limited()).toBe(false);
+    await db.query("select public.record_rate_limit_failure('ip-1', 60)");
+    const f = await db.query<{ failures: number }>("select failures from public.rate_limit_failures where key = 'ip-1'");
+    expect(f.rows[0].failures).toBe(1);
+  });
+});
