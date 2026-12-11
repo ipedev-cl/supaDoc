@@ -34,8 +34,8 @@
 
 - [x] 5.1 Campo `expires_at` opcional y `reminder_days` en formularios; vista/función de estado derivado; verificar con tests unitarios de los cuatro estados y bordes de fecha
 - [ ] 5.2 Indicadores de estado y filtro por vigencia en la UI; verificar con e2e
-- [ ] 5.3 Tabla `expiry_notifications` y Route Handler de cron protegido por `CRON_SECRET` que envía avisos idempotentes; verificar que dos ejecuciones seguidas envían un solo correo
-- [ ] 5.4 `vercel.json` con cron diario y preferencia de aviso por usuario (días o desactivado); verificar que con aviso desactivado no se envía
+- [x] 5.3 Tabla `expiry_notifications` y Route Handler de cron protegido por `CRON_SECRET` que envía avisos idempotentes; verificar que dos ejecuciones seguidas envían un solo correo
+- [x] 5.4 `vercel.json` con cron diario y preferencia de aviso por usuario (días o desactivado); verificar que con aviso desactivado no se envía
 
 ## 6. Compartición interna (internal-sharing)
 

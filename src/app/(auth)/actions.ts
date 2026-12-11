@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -98,4 +99,16 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
     .eq("id", user.id);
   if (error) return { error: "No se pudo guardar el nombre" };
   return { message: "Perfil actualizado" };
+}
+
+export async function setExpiryReminders(formData: FormData) {
+  const enabled = formData.get("enabled") === "true";
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  await supabase.from("profiles").update({ expiry_reminders: enabled }).eq("id", user.id);
+  revalidatePath("/profile");
 }

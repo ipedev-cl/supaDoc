@@ -1,6 +1,7 @@
 -- Simula lo mínimo de Supabase para probar migraciones en PGlite
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin;
 create schema auth;
 create table auth.users (
   id uuid primary key,

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./config";
 
 /** Rutas accesibles sin sesión. */
-export const PUBLIC_PATHS = ["/", "/login", "/register", "/forgot-password", "/auth", "/s", "/api/health"];
+export const PUBLIC_PATHS = ["/", "/login", "/register", "/forgot-password", "/auth", "/s", "/api/health", "/api/cron"];
 
 export function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)));

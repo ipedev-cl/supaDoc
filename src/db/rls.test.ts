@@ -263,3 +263,79 @@ describe("eliminación de documentos", () => {
     expect(await count(`select count(*)::int as n from public.document_shares where document_id = '${doc}'`)).toBe(0);
   });
 });
+
+describe("avisos de vencimiento", () => {
+  const OWN = "00000000-0000-0000-0000-0000000000f7";
+  const today = "2026-12-11";
+  type Claimed = { notification_id: string; document_id: string; kind: string; owner_email: string };
+
+  const claim = async () =>
+    (await db.query<Claimed>(`select * from public.claim_expiry_notifications('${today}')`)).rows;
+
+  const doc = (id: string, expires: string | null, reminder: number | null = null) =>
+    db.exec(
+      `insert into public.documents (id, owner_id, title, expires_at, reminder_days)
+       values ('${id}', '${OWN}', 'Doc ${id.slice(-2)}', ${expires ? `'${expires}'` : "null"}, ${reminder ?? "null"})`,
+    );
+
+  beforeAll(async () => {
+    await db.exec(`insert into auth.users (id, email) values ('${OWN}', 'aviso@test.dev')`);
+    await doc("30000000-0000-0000-0000-000000000001", "2026-12-21"); // 10 días: por vencer
+    await doc("30000000-0000-0000-0000-000000000002", "2027-03-01"); // lejos: nada
+    await doc("30000000-0000-0000-0000-000000000003", "2026-12-08"); // venció hace 3 días
+    await doc("30000000-0000-0000-0000-000000000004", "2026-10-01"); // venció hace mucho: nada
+    await doc("30000000-0000-0000-0000-000000000005", null); // sin vencimiento: nada
+    await doc("30000000-0000-0000-0000-000000000006", "2026-12-14", 0); // ventana 0 y faltan 3 días: nada
+    await doc("30000000-0000-0000-0000-000000000007", "2026-12-11", 0); // vence hoy con ventana 0: aviso
+  });
+
+  it("reclama solo los avisos que corresponden", async () => {
+    const rows = await claim();
+    const byDoc = Object.fromEntries(rows.map((r) => [r.document_id.slice(-2), r.kind]));
+    expect(byDoc).toEqual({ "01": "upcoming", "03": "expired", "07": "upcoming" });
+    expect(rows.every((r) => r.owner_email === "aviso@test.dev")).toBe(true);
+  });
+
+  it("una segunda ejecución no repite los avisos (idempotencia)", async () => {
+    expect(await claim()).toHaveLength(0);
+  });
+
+  it("si el envío falla se libera el reclamo y se reintenta", async () => {
+    const one = await db.query<{ id: string }>(
+      "select id from public.expiry_notifications where document_id = '30000000-0000-0000-0000-000000000001'",
+    );
+    await db.query("select public.release_expiry_notification($1)", [one.rows[0].id]);
+    const rows = await claim();
+    expect(rows.map((r) => r.document_id.slice(-2))).toEqual(["01"]);
+  });
+
+  it("cambiar la fecha de expiración permite un nuevo aviso", async () => {
+    await db.exec("update public.documents set expires_at = '2026-12-25' where id = '30000000-0000-0000-0000-000000000001'");
+    expect((await claim()).map((r) => r.document_id.slice(-2))).toEqual(["01"]);
+  });
+
+  it("no avisa si el usuario desactivó los recordatorios", async () => {
+    await db.exec(`update public.profiles set expiry_reminders = false where id = '${OWN}'`);
+    await doc("30000000-0000-0000-0000-000000000008", "2026-12-12");
+    expect(await claim()).toHaveLength(0);
+    await db.exec(`update public.profiles set expiry_reminders = true where id = '${OWN}'`);
+    expect((await claim()).map((r) => r.document_id.slice(-2))).toEqual(["08"]);
+  });
+
+  it("solo el service role puede ejecutar las funciones; un usuario no", async () => {
+    await asUser(db, OWN, async () => {
+      await expect(db.query(`select * from public.claim_expiry_notifications('${today}')`)).rejects.toThrow();
+    });
+    await db.exec("set role service_role");
+    await expect(db.query(`select * from public.claim_expiry_notifications('${today}')`)).resolves.toBeTruthy();
+    await db.exec("reset role");
+  });
+
+  it("el usuario edita su preferencia pero no lee la tabla de avisos", async () => {
+    await asUser(db, OWN, async () => {
+      await db.query(`update public.profiles set expiry_reminders = false where id = '${OWN}'`);
+      await expect(db.query("select * from public.expiry_notifications")).rejects.toThrow();
+    });
+    await db.exec(`update public.profiles set expiry_reminders = true where id = '${OWN}'`);
+  });
+});
