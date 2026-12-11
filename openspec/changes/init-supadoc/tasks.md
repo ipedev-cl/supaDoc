@@ -24,7 +24,7 @@
 
 ## 4. Gestión de documentos (document-management)
 
-- [ ] 4.1 Bucket privado `documents` con límite 50 MB, MIME permitidos y políticas de `storage.objects` basadas en `effective_permission`; verificar con tests que un tercero no lee ni escribe objetos ajenos
+- [x] 4.1 Bucket privado `documents` con límite 50 MB, MIME permitidos y políticas de `storage.objects` basadas en `effective_permission`; verificar con tests que un tercero no lee ni escribe objetos ajenos
 - [ ] 4.2 Flujo de carga (validación Zod cliente/servidor, ruta `{owner}/{doc}/{file}`) y verificar rechazo de tipo/tamaño inválidos
 - [ ] 4.3 Listado con búsqueda por título/etiqueta y filtros por tipo y vigencia; verificar que solo aparecen documentos accesibles
 - [ ] 4.4 Detalle con vista previa (PDF/imagen), descarga por URL firmada de vida corta y edición de metadatos según permiso; verificar con e2e para permisos view/download/edit

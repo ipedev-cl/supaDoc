@@ -191,3 +191,58 @@ describe("grupos", () => {
     expect(r[0].id).toBe(A);
   });
 });
+
+describe("Storage de documentos", () => {
+  const path = (uid: string, doc: string, file = "receta.pdf") => `${uid}/${doc}/${file}`;
+
+  it("el bucket es privado con límite de 50 MB y tipos permitidos", async () => {
+    const r = await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(
+      "select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'documents'",
+    );
+    expect(r.rows[0].public).toBe(false);
+    expect(Number(r.rows[0].file_size_limit)).toBe(52428800);
+    expect(r.rows[0].allowed_mime_types).toContain("application/pdf");
+  });
+
+  it("el propietario sube a su carpeta para un documento suyo", async () => {
+    await asUser(db, A, async () => {
+      await db.query(`insert into storage.objects (bucket_id, name) values ('documents', '${path(A, DOC)}')`);
+    });
+  });
+
+  it("no se puede subir a la carpeta de otro, ni para un documento ajeno, ni en otro bucket", async () => {
+    await asUser(db, D, async () => {
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('documents', '${path(A, DOC, "x.pdf")}')`),
+      ).rejects.toThrow();
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('documents', '${path(D, DOC, "x.pdf")}')`),
+      ).rejects.toThrow();
+      await expect(
+        db.query(`insert into storage.objects (bucket_id, name) values ('documents', '${D}/no-es-uuid/x.pdf')`),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("lee quien tiene acceso al documento; un ajeno no", async () => {
+    // C tiene 'edit' sobre DOC; un usuario sin acceso no ve el objeto
+    expect(await asUser(db, C, () => count("select count(*)::int as n from storage.objects where bucket_id = 'documents'"))).toBe(1);
+    await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e5', 'e@test.dev')`);
+    expect(
+      await asUser(db, "00000000-0000-0000-0000-0000000000e5", () =>
+        count("select count(*)::int as n from storage.objects where bucket_id = 'documents'"),
+      ),
+    ).toBe(0);
+  });
+
+  it("solo quien administra borra el objeto", async () => {
+    await asUser(db, C, async () => {
+      await db.query(`delete from storage.objects where bucket_id = 'documents'`);
+    });
+    expect(await count("select count(*)::int as n from storage.objects")).toBe(1);
+    await asUser(db, A, async () => {
+      await db.query(`delete from storage.objects where bucket_id = 'documents'`);
+    });
+    expect(await count("select count(*)::int as n from storage.objects")).toBe(0);
+  });
+});
