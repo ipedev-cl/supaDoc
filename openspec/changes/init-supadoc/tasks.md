@@ -39,7 +39,7 @@
 
 ## 6. Compartición interna (internal-sharing)
 
-- [ ] 6.1 Server Actions para otorgar, cambiar y revocar accesos a usuarios/grupos con tope de permiso (sin escalada); verificar con tests de rechazo de escalada
+- [x] 6.1 Server Actions para otorgar, cambiar y revocar accesos a usuarios/grupos con tope de permiso (sin escalada); verificar con tests de rechazo de escalada
 - [ ] 6.2 UI de diálogo "Compartir" y vista "Compartidos conmigo"; verificar con e2e de compartir con grupo y revocar
 
 ## 7. Enlaces públicos (public-share-links)

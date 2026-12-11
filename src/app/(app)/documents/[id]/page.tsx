@@ -6,7 +6,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { docTypeLabel } from "@/lib/documents/types";
 import { getExpiryStatus, todayIso } from "@/lib/documents/status";
-import { atLeast } from "@/lib/documents/permissions";
+import { atLeast, grantablePermissions } from "@/lib/documents/permissions";
+import { ShareDialog, type ShareRow } from "@/components/share-dialog";
 import { deleteDocument } from "../actions";
 
 export const metadata = { title: "Documento · SupaDoc" };
@@ -29,6 +30,14 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const canDownload = atLeast(perm, "download");
   const canEdit = atLeast(perm, "edit");
   const canDelete = atLeast(perm, "admin");
+  const canShare = atLeast(perm, "share");
+
+  let shares: ShareRow[] = [];
+  let groups: { id: string; name: string }[] = [];
+  if (canShare) {
+    shares = ((await supabase.rpc("list_document_shares", { p_doc: id })).data ?? []) as ShareRow[];
+    groups = (await supabase.from("groups").select("id, name").order("name")).data ?? [];
+  }
 
   const preview = doc.storage_path
     ? (await supabase.storage.from("documents").createSignedUrl(doc.storage_path, 300)).data?.signedUrl
@@ -59,6 +68,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
             Descargar
           </a>
         )}
+        {canShare && <ShareDialog docId={doc.id} shares={shares} groups={groups} grantable={grantablePermissions(perm)} />}
         {canDelete && (
           <form action={deleteDocument}>
             <input type="hidden" name="id" value={doc.id} />

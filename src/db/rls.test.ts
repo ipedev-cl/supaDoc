@@ -339,3 +339,69 @@ describe("avisos de vencimiento", () => {
     await db.exec(`update public.profiles set expiry_reminders = true where id = '${OWN}'`);
   });
 });
+
+describe("vistas de compartición", () => {
+  const OWNER = "00000000-0000-0000-0000-0000000000a8";
+  const FRIEND = "00000000-0000-0000-0000-0000000000b8";
+  const STRANGER = "00000000-0000-0000-0000-0000000000c8";
+  const GRP = "10000000-0000-0000-0000-000000000008";
+  const DOC8 = "20000000-0000-0000-0000-000000000008";
+
+  beforeAll(async () => {
+    await db.exec(`
+      insert into auth.users (id, email, raw_user_meta_data) values
+        ('${OWNER}', 'dueno8@test.dev', '{"display_name":"Dueña"}'),
+        ('${FRIEND}', 'amigo8@test.dev', '{"display_name":"Amigo"}'),
+        ('${STRANGER}', 'ajeno8@test.dev', '{}');
+      insert into public.groups (id, name, created_by) values ('${GRP}', 'Equipo', '${OWNER}');
+      insert into public.group_members (group_id, user_id) values ('${GRP}', '${STRANGER}');
+      insert into public.documents (id, owner_id, title) values ('${DOC8}', '${OWNER}', 'Licencia');
+      insert into public.document_shares (document_id, grantee_user_id, permission, created_by)
+        values ('${DOC8}', '${FRIEND}', 'download', '${OWNER}');
+      insert into public.document_shares (document_id, grantee_group_id, permission, created_by)
+        values ('${DOC8}', '${GRP}', 'view', '${OWNER}');
+    `);
+  });
+
+  const shares = (uid: string) =>
+    asUser(db, uid, async () =>
+      (await db.query<{ grantee_kind: string; grantee_name: string; permission: string }>(
+        `select * from public.list_document_shares('${DOC8}')`,
+      )).rows,
+    );
+
+  it("el propietario ve con quién está compartido, con nombres", async () => {
+    const rows = await shares(OWNER);
+    expect(rows.map((r) => `${r.grantee_kind}:${r.grantee_name}:${r.permission}`).sort()).toEqual([
+      "group:Equipo:view",
+      "user:Amigo:download",
+    ]);
+  });
+
+  it("quien no puede compartir no ve la lista", async () => {
+    expect(await shares(FRIEND)).toHaveLength(0);
+    expect(await shares(STRANGER)).toHaveLength(0);
+  });
+
+  it("'compartidos conmigo' muestra mi permiso efectivo y al propietario; el dueño no ve los suyos", async () => {
+    const mine = await asUser(db, FRIEND, async () =>
+      (await db.query<{ title: string; permission: string; owner_name: string }>("select * from public.shared_with_me()")).rows,
+    );
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ title: "Licencia", permission: "download", owner_name: "Dueña" });
+
+    const viaGroup = await asUser(db, STRANGER, async () =>
+      (await db.query<{ permission: string }>("select * from public.shared_with_me()")).rows,
+    );
+    expect(viaGroup.map((r) => r.permission)).toEqual(["view"]);
+
+    const own = await asUser(db, OWNER, async () => (await db.query("select * from public.shared_with_me()")).rows);
+    expect(own).toHaveLength(0);
+  });
+
+  it("anon no puede ejecutarlas", async () => {
+    await asUser(db, null, async () => {
+      await expect(db.query("select * from public.shared_with_me()")).rejects.toThrow();
+    });
+  });
+});

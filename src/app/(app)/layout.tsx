@@ -25,6 +25,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Link href="/documents/new" className="text-sm underline">
             Subir
           </Link>
+          <Link href="/shared" className="text-sm underline">
+            Compartidos
+          </Link>
           <Link href="/groups" className="text-sm underline">
             Grupos
           </Link>
