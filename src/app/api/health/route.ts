@@ -7,6 +7,7 @@ export async function GET() {
   const rawKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
   return NextResponse.json({
+    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
     supabaseUrl: !rawUrl ? "faltante" : normalizeSupabaseUrl(rawUrl) ? "ok" : "formato inválido (debe ser https://<ref>.supabase.co)",
     supabaseKey: !rawKey ? "faltante" : rawKey.trim().length < 20 ? "demasiado corta" : "ok",
     variablesDetectadas: [
