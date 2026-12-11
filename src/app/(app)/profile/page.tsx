@@ -1,6 +1,8 @@
 import { AuthForm } from "@/components/auth-form";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
+import { SectionCard } from "@/components/section-card";
 import { setExpiryReminders, updateProfile } from "../../(auth)/actions";
 
 export const metadata = { title: "Perfil · SupaDoc" };
@@ -23,30 +25,37 @@ export default async function ProfilePage() {
     ).data as Profile | null;
   }
 
+  const remindersOff = profile?.expiry_reminders === false;
+
   return (
-    <div className="flex max-w-sm flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Perfil</h1>
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">{profile?.email ?? user!.email}</p>
-      <AuthForm
-        action={updateProfile}
-        submitLabel="Guardar"
-        fields={[
-          { name: "displayName", label: "Nombre visible", defaultValue: profile?.display_name ?? "" },
-        ]}
-      />
-      <section className="mt-4 flex flex-col gap-2">
-        <h2 className="font-medium">Avisos de vencimiento</h2>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          Te enviamos un correo cuando un documento está por vencer y cuando vence.
-          Estado actual: {profile?.expiry_reminders === false ? "desactivados" : "activados"}.
-        </p>
-        <form action={setExpiryReminders}>
-          <input type="hidden" name="enabled" value={profile?.expiry_reminders === false ? "true" : "false"} />
-          <Button type="submit" variant="outline" size="sm">
-            {profile?.expiry_reminders === false ? "Activar avisos" : "Desactivar avisos"}
-          </Button>
-        </form>
-      </section>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <PageHeader title="Perfil" description={profile?.email ?? user!.email ?? ""} />
+      <SectionCard title="Datos personales">
+        <AuthForm
+          action={updateProfile}
+          submitLabel="Guardar"
+          fields={[{ name: "displayName", label: "Nombre visible", defaultValue: profile?.display_name ?? "" }]}
+        />
+      </SectionCard>
+      <SectionCard
+        title="Avisos de vencimiento"
+        description="Te enviamos un correo cuando un documento está por vencer y cuando vence."
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            Estado actual:{" "}
+            <span className={remindersOff ? "font-medium text-muted-foreground" : "font-medium text-primary"}>
+              {remindersOff ? "desactivados" : "activados"}
+            </span>
+          </p>
+          <form action={setExpiryReminders}>
+            <input type="hidden" name="enabled" value={remindersOff ? "true" : "false"} />
+            <Button type="submit" variant="outline">
+              {remindersOff ? "Activar avisos" : "Desactivar avisos"}
+            </Button>
+          </form>
+        </div>
+      </SectionCard>
     </div>
   );
 }

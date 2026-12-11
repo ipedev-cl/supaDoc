@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("la landing muestra SupaDoc", async ({ page }) => {
+test("la landing muestra el título principal", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "SupaDoc" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

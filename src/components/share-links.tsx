@@ -27,7 +27,7 @@ export function ShareLinks({ docId, links, now }: { docId: string; links: LinkRo
   const [state, action, pending] = useActionState<LinkState, FormData>(createShareLink, undefined);
 
   return (
-    <div className="flex max-w-lg flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <form action={action} className="flex flex-col gap-3">
         <input type="hidden" name="docId" value={docId} />
         <div className="grid grid-cols-2 gap-3">

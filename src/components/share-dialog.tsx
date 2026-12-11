@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { PERMISSION_LABELS, type Permission } from "@/lib/documents/permissions";
 import {
   changeShare,
@@ -21,7 +22,6 @@ export type ShareRow = {
   permission: Permission;
 };
 
-const selectClass = "h-9 rounded-md border bg-transparent px-3 text-sm";
 
 export function ShareDialog({
   docId,
@@ -48,23 +48,17 @@ export function ShareDialog({
         <form action={action} className="flex flex-col gap-3">
           <input type="hidden" name="docId" value={docId} />
           <div className="flex gap-2">
-            <select
-              name="kind"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as "user" | "group")}
-              className={selectClass}
-              aria-label="Compartir con"
-            >
+            <NativeSelect name="kind" value={kind} onChange={(e) => setKind(e.target.value as "user" | "group")} aria-label="Compartir con" className="w-32">
               <option value="user">Usuario</option>
               <option value="group">Grupo</option>
-            </select>
-            <select name="permission" defaultValue="view" className={selectClass} aria-label="Permiso">
+            </NativeSelect>
+            <NativeSelect name="permission" defaultValue="view" aria-label="Permiso" className="w-36">
               {grantable.map((p) => (
                 <option key={p} value={p}>
                   {PERMISSION_LABELS[p]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           {kind === "user" ? (
             <div className="flex flex-col gap-2">
@@ -74,14 +68,14 @@ export function ShareDialog({
           ) : (
             <div className="flex flex-col gap-2">
               <Label htmlFor="share-group">Grupo</Label>
-              <select id="share-group" name="groupId" required className={selectClass}>
+              <NativeSelect id="share-group" name="groupId" required>
                 {groups.length === 0 && <option value="">No perteneces a ningún grupo</option>}
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           )}
           {state?.error && (
@@ -115,13 +109,13 @@ export function ShareDialog({
               <form action={changeShare} className="flex items-center gap-1">
                 <input type="hidden" name="docId" value={docId} />
                 <input type="hidden" name="shareId" value={s.share_id} />
-                <select name="permission" defaultValue={s.permission} className={selectClass} aria-label="Cambiar permiso">
+                <NativeSelect name="permission" defaultValue={s.permission} aria-label="Cambiar permiso" className="w-32">
                   {grantable.map((p) => (
                     <option key={p} value={p}>
                       {PERMISSION_LABELS[p]}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <Button type="submit" variant="outline" size="sm">
                   Guardar
                 </Button>

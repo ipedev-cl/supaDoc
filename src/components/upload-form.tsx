@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ALLOWED_MIME_TYPES, DOC_TYPES, MAX_FILE_BYTES } from "@/lib/documents/types";
 import { cancelUpload, finalizeUpload, prepareUpload } from "@/app/(app)/documents/actions";
 
@@ -65,25 +66,22 @@ export function UploadForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-lg flex-col gap-4">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">Título</Label>
         <Input id="title" name="title" required maxLength={200} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="docType">Tipo de documento</Label>
-        <select
-          id="docType"
+        <NativeSelect id="docType"
           name="docType"
-          defaultValue="otro"
-          className="h-9 rounded-md border bg-transparent px-3 text-sm"
-        >
+          defaultValue="otro">
           {DOC_TYPES.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">

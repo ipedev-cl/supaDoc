@@ -1,17 +1,21 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { FileSearch, FileText, Plus, Search } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
 import { DOC_TYPES, docTypeLabel } from "@/lib/documents/types";
 import { EXPIRY_LABELS, getExpiryStatus, todayIso, type ExpiryStatus } from "@/lib/documents/status";
-import { StatusBadge } from "@/components/status-badge";
 
-export const metadata = { title: "Mis documentos · SupaDoc" };
+export const metadata = { title: "Documentos · SupaDoc" };
 
 const STATUS_FILTERS = Object.keys(EXPIRY_LABELS) as ExpiryStatus[];
 
-/** Quita caracteres con significado en filtros PostgREST (`,`, `(`, `)`, `*`, `%`, `\`). */
+/** Quita caracteres con significado en filtros PostgREST (`,`, `(`, `)`, `*`, `%`, `"`, `\`). */
 const sanitizeSearch = (s: string) => s.replace(/[,()*%"\\]/g, " ").trim().slice(0, 100);
 
 export default async function DashboardPage({
@@ -32,7 +36,7 @@ export default async function DashboardPage({
     .limit(200);
 
   const term = sanitizeSearch(q);
-  if (term) query = query.or(`title.ilike.%${term}%,tags.cs.{\"${term.toLowerCase()}\"}`);
+  if (term) query = query.or(`title.ilike.%${term}%,tags.cs.{"${term.toLowerCase()}"}`);
   if (DOC_TYPES.some((t) => t.value === type)) query = query.eq("doc_type", type);
 
   const { data } = await query;
@@ -41,76 +45,100 @@ export default async function DashboardPage({
     .map((d) => ({ ...d, status: getExpiryStatus(d.expires_at, d.reminder_days, today) }))
     .filter((d) => !status || d.status === status);
 
+  const filtering = Boolean(q || type || status);
+  const uploadButton = (
+    <Link href="/documents/new" className={buttonVariants()}>
+      <Plus /> Subir documento
+    </Link>
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Mis documentos</h1>
-        <Link href="/documents/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900">
-          Subir documento
-        </Link>
-      </div>
+      <PageHeader
+        title="Documentos"
+        description="Tus documentos y los que otros han compartido contigo."
+        actions={uploadButton}
+      />
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
-        <Input name="q" defaultValue={q} placeholder="Buscar por título o etiqueta" className="w-64" />
-        <select name="type" defaultValue={type} className="h-9 rounded-md border bg-transparent px-3 text-sm">
+      <form method="get" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-xs">
+        <div className="relative min-w-52 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input name="q" defaultValue={q} placeholder="Buscar por título o etiqueta" className="pl-8" />
+        </div>
+        <NativeSelect name="type" defaultValue={type} className="w-48" aria-label="Tipo de documento">
           <option value="">Todos los tipos</option>
           {DOC_TYPES.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
           ))}
-        </select>
-        <select name="status" defaultValue={status} className="h-9 rounded-md border bg-transparent px-3 text-sm">
+        </NativeSelect>
+        <NativeSelect name="status" defaultValue={status} className="w-44" aria-label="Vigencia">
           <option value="">Toda vigencia</option>
           {STATUS_FILTERS.map((s) => (
             <option key={s} value={s}>
               {EXPIRY_LABELS[s]}
             </option>
           ))}
-        </select>
-        <Button type="submit" variant="outline">
+        </NativeSelect>
+        <Button type="submit" variant="secondary">
           Filtrar
         </Button>
-        {(q || type || status) && (
-          <Link href="/dashboard" className="text-sm underline">
+        {filtering && (
+          <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>
             Limpiar
           </Link>
         )}
       </form>
 
       {docs.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          {q || type || status ? "Ningún documento coincide con los filtros." : "Aún no tienes documentos."}
-        </p>
+        filtering ? (
+          <EmptyState
+            icon={<FileSearch className="size-5" />}
+            title="Sin resultados"
+            description="Ningún documento coincide con los filtros. Prueba con otros criterios."
+          />
+        ) : (
+          <EmptyState
+            icon={<FileText className="size-5" />}
+            title="Aún no tienes documentos"
+            description="Sube tu primer certificado, licencia o receta para empezar."
+            action={uploadButton}
+          />
+        )
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Título</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Vence</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Origen</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {docs.map((d) => (
-              <TableRow key={d.id}>
-                <TableCell>
-                  <Link href={`/documents/${d.id}`} className="font-medium underline">
-                    {d.title}
-                  </Link>
-                </TableCell>
-                <TableCell>{docTypeLabel(d.doc_type)}</TableCell>
-                <TableCell>{d.expires_at ?? "—"}</TableCell>
-                <TableCell>
-                  <StatusBadge status={d.status} />
-                </TableCell>
-                <TableCell>{d.owner_id === user!.id ? "Mío" : "Compartido"}</TableCell>
+        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <TableHead className="pl-4">Título</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead className="hidden sm:table-cell">Vence</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="hidden pr-4 md:table-cell">Origen</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {docs.map((d) => (
+                <TableRow key={d.id}>
+                  <TableCell className="pl-4">
+                    <Link href={`/documents/${d.id}`} className="font-medium hover:text-primary hover:underline">
+                      {d.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{docTypeLabel(d.doc_type)}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{d.expires_at ?? "—"}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={d.status} />
+                  </TableCell>
+                  <TableCell className="hidden pr-4 text-muted-foreground md:table-cell">
+                    {d.owner_id === user!.id ? "Mío" : "Compartido"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   );

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
+import { Share2 } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import { docTypeLabel } from "@/lib/documents/types";
@@ -26,14 +29,19 @@ export default async function SharedPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Compartidos conmigo</h1>
+      <PageHeader title="Compartidos conmigo" description="Documentos que otras personas te han compartido." />
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Nadie ha compartido documentos contigo todavía.</p>
+        <EmptyState
+          icon={<Share2 className="size-5" />}
+          title="Nadie ha compartido documentos contigo todavía"
+          description="Cuando alguien te comparta uno, aparecerá aquí."
+        />
       ) : (
+        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Título</TableHead>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="pl-4">Título</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>De</TableHead>
@@ -43,8 +51,8 @@ export default async function SharedPage() {
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.document_id}>
-                <TableCell>
-                  <Link href={`/documents/${r.document_id}`} className="font-medium underline">
+                <TableCell className="pl-4">
+                  <Link href={`/documents/${r.document_id}`} className="font-medium hover:text-primary hover:underline">
                     {r.title}
                   </Link>
                 </TableCell>
@@ -58,6 +66,7 @@ export default async function SharedPage() {
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
     </div>
   );

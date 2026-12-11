@@ -12,7 +12,7 @@ export function EmailForm({ docId, logs }: { docId: string; logs: EmailLogRow[] 
   const [state, action, pending] = useActionState<EmailState, FormData>(sendDocumentByEmail, undefined);
 
   return (
-    <div className="flex max-w-lg flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <form action={action} className="flex flex-col gap-3">
         <input type="hidden" name="docId" value={docId} />
         <div className="flex flex-col gap-2">

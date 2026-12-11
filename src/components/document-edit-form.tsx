@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { DOC_TYPES } from "@/lib/documents/types";
 import { updateDocument, type EditState } from "@/app/(app)/documents/actions";
 
@@ -22,7 +23,7 @@ export function DocumentEditForm({ doc }: { doc: EditableDoc }) {
   const [state, action, pending] = useActionState<EditState, FormData>(updateDocument, undefined);
 
   return (
-    <form action={action} className="flex max-w-lg flex-col gap-4">
+    <form action={action} className="flex max-w-xl flex-col gap-4">
       <input type="hidden" name="id" value={doc.id} />
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">Título</Label>
@@ -30,13 +31,13 @@ export function DocumentEditForm({ doc }: { doc: EditableDoc }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="docType">Tipo</Label>
-        <select id="docType" name="docType" defaultValue={doc.doc_type} className="h-9 rounded-md border bg-transparent px-3 text-sm">
+        <NativeSelect id="docType" name="docType" defaultValue={doc.doc_type}>
           {DOC_TYPES.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">

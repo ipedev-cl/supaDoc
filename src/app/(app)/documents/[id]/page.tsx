@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, Download, Trash2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { SectionCard } from "@/components/section-card";
 import { DocumentEditForm } from "@/components/document-edit-form";
 import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/supabase/server";
@@ -61,67 +63,69 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const status = getExpiryStatus(doc.expires_at, doc.reminder_days, todayIso());
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <Link href="/dashboard" className="text-sm underline">
-          ← Documentos
+    <div className="flex flex-col gap-6">
+      <div className="space-y-3">
+        <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Documentos
         </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{doc.title}</h1>
-          <StatusBadge status={status} />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight">{doc.title}</h1>
+              <StatusBadge status={status} />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {docTypeLabel(doc.doc_type)}
+              {doc.expires_at ? ` · vence el ${doc.expires_at}` : ""}
+              {doc.tags.length > 0 ? ` · ${doc.tags.join(", ")}` : ""}
+            </p>
+            {doc.description && <p className="max-w-prose text-sm">{doc.description}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canDownload && (
+              <a href={`/documents/${doc.id}/file`} className={buttonVariants()}>
+                <Download /> Descargar
+              </a>
+            )}
+            {canShare && <ShareDialog docId={doc.id} shares={shares} groups={groups} grantable={grantablePermissions(perm)} />}
+            {canDelete && (
+              <form action={deleteDocument}>
+                <input type="hidden" name="id" value={doc.id} />
+                <Button type="submit" variant="destructive">
+                  <Trash2 /> Eliminar
+                </Button>
+              </form>
+            )}
+          </div>
         </div>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {docTypeLabel(doc.doc_type)}
-          {doc.expires_at ? ` · vence el ${doc.expires_at}` : ""}
-          {doc.tags.length > 0 ? ` · ${doc.tags.join(", ")}` : ""}
-        </p>
-        {doc.description && <p className="mt-2">{doc.description}</p>}
       </div>
 
-      <div className="flex gap-3">
-        {canDownload && (
-          <a href={`/documents/${doc.id}/file`} className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900">
-            Descargar
-          </a>
-        )}
-        {canShare && <ShareDialog docId={doc.id} shares={shares} groups={groups} grantable={grantablePermissions(perm)} />}
-        {canDelete && (
-          <form action={deleteDocument}>
-            <input type="hidden" name="id" value={doc.id} />
-            <Button type="submit" variant="outline">
-              Eliminar
-            </Button>
-          </form>
-        )}
-      </div>
-
-      {preview && doc.mime_type === "application/pdf" && (
-        <iframe src={preview} title={doc.title} className="h-[70vh] w-full rounded-lg border" />
-      )}
-      {preview && doc.mime_type?.startsWith("image/") && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview} alt={doc.title} className="max-h-[70vh] max-w-full rounded-lg border object-contain" />
+      {preview && (doc.mime_type === "application/pdf" || doc.mime_type?.startsWith("image/")) && (
+        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+          {doc.mime_type === "application/pdf" ? (
+            <iframe src={preview} title={doc.title} className="h-[70vh] w-full" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview} alt={doc.title} className="mx-auto max-h-[70vh] max-w-full object-contain" />
+          )}
+        </div>
       )}
 
       {canShare && (
-        <section>
-          <h2 className="mb-3 font-medium">Enlace público temporal</h2>
-          <ShareLinks docId={doc.id} links={links} now={nowMs()} />
-        </section>
-      )}
-
-      {canShare && (
-        <section>
-          <h2 className="mb-3 font-medium">Enviar por correo</h2>
-          <EmailForm docId={doc.id} logs={emailLogs} />
-        </section>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SectionCard title="Enlace público temporal" description="Para quien no tiene cuenta. Vence y se puede revocar.">
+            <ShareLinks docId={doc.id} links={links} now={nowMs()} />
+          </SectionCard>
+          <SectionCard title="Enviar por correo" description="Crea un enlace temporal por destinatario.">
+            <EmailForm docId={doc.id} logs={emailLogs} />
+          </SectionCard>
+        </div>
       )}
 
       {canEdit && (
-        <section>
-          <h2 className="mb-3 font-medium">Editar</h2>
+        <SectionCard title="Editar documento">
           <DocumentEditForm doc={doc} />
-        </section>
+        </SectionCard>
       )}
     </div>
   );

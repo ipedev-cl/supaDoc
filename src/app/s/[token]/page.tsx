@@ -1,5 +1,8 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
+import { Download } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { buttonVariants } from "@/components/ui/button";
 import { resolveShareLink } from "@/lib/share/resolve";
 
 export const metadata = {
@@ -12,7 +15,7 @@ function Unavailable({ message }: { message: string }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-2 px-6 py-16 text-center">
       <h1 className="text-xl font-semibold">Enlace no disponible</h1>
-      <p className="text-sm text-neutral-600 dark:text-neutral-400">{message}</p>
+      <p className="text-sm text-muted-foreground">{message}</p>
     </main>
   );
 }
@@ -44,16 +47,17 @@ async function SharedDocument({ params }: { params: Promise<{ token: string }> }
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-6 py-8">
+      <Logo />
       <h1 className="text-2xl font-semibold">{link.title}</h1>
       {link.allow_download && (
         <a
           href={`/s/${token}/download`}
-          className="w-fit rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+          className={buttonVariants({ className: "w-fit" })}
         >
-          Descargar
+          <Download className="size-4" /> Descargar
         </a>
       )}
-      {isPdf && <iframe src={signedUrl} title={link.title} className="h-[75vh] w-full rounded-lg border" />}
+      {isPdf && <iframe src={signedUrl} title={link.title} className="h-[75vh] w-full rounded-xl border shadow-xs" />}
       {isImage && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={signedUrl} alt={link.title} className="max-h-[75vh] max-w-full rounded-lg border object-contain" />
