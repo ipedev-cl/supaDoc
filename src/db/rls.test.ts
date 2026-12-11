@@ -1,0 +1,193 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import { asUser, createTestDb } from "./pglite";
+
+const A = "00000000-0000-0000-0000-0000000000a1"; // propietario
+const B = "00000000-0000-0000-0000-0000000000b2"; // miembro del grupo + view directo
+const C = "00000000-0000-0000-0000-0000000000c3"; // edit directo
+const D = "00000000-0000-0000-0000-0000000000d4"; // ajeno
+const G = "10000000-0000-0000-0000-000000000001";
+const DOC = "20000000-0000-0000-0000-000000000001";
+
+let db: PGlite;
+
+beforeAll(async () => {
+  db = await createTestDb();
+  await db.exec(`
+    insert into auth.users (id, email, raw_user_meta_data) values
+      ('${A}', 'owner@test.dev', '{"display_name":"Ana"}'),
+      ('${B}', 'member@test.dev', '{}'),
+      ('${C}', 'direct@test.dev', '{}'),
+      ('${D}', 'other@test.dev', '{}');
+    insert into public.groups (id, name, created_by) values ('${G}', 'Familia', '${A}');
+    insert into public.group_members (group_id, user_id) values ('${G}', '${B}');
+    insert into public.documents (id, owner_id, title) values ('${DOC}', '${A}', 'Receta');
+    insert into public.document_shares (document_id, grantee_group_id, permission, created_by)
+      values ('${DOC}', '${G}', 'download', '${A}');
+    insert into public.document_shares (document_id, grantee_user_id, permission, created_by) values
+      ('${DOC}', '${B}', 'view', '${A}'),
+      ('${DOC}', '${C}', 'edit', '${A}');
+  `);
+});
+
+const perm = async (uid: string) =>
+  (await db.query<{ p: string | null }>(`select public.effective_permission('${DOC}', '${uid}') as p`)).rows[0].p;
+const count = async (sql: string) => (await db.query<{ n: number }>(sql)).rows[0].n;
+
+describe("profiles", () => {
+  it("el trigger crea el perfil con nombre o parte local del correo", async () => {
+    const r = await db.query<{ id: string; display_name: string }>("select id, display_name from public.profiles");
+    const by = Object.fromEntries(r.rows.map((x) => [x.id, x.display_name]));
+    expect(by[A]).toBe("Ana");
+    expect(by[B]).toBe("member");
+  });
+
+  it("un usuario ve su perfil y el de compañeros de grupo, no el de ajenos", async () => {
+    const ids = await asUser(db, A, async () =>
+      (await db.query<{ id: string }>("select id from public.profiles")).rows.map((r) => r.id).sort(),
+    );
+    expect(ids).toEqual([A, B].sort());
+    const ajeno = await asUser(db, D, async () => (await db.query("select id from public.profiles")).rows.length);
+    expect(ajeno).toBe(1);
+  });
+
+  it("solo el titular edita su nombre y no puede cambiar el correo", async () => {
+    await asUser(db, B, async () => {
+      await db.query(`update public.profiles set display_name = 'Beto' where id = '${B}'`);
+      await db.query(`update public.profiles set display_name = 'Hack' where id = '${A}'`);
+      await expect(db.query(`update public.profiles set email = 'x@x.dev' where id = '${B}'`)).rejects.toThrow();
+    });
+    const r = await db.query<{ id: string; display_name: string }>(
+      `select id, display_name from public.profiles where id in ('${A}','${B}')`,
+    );
+    const by = Object.fromEntries(r.rows.map((x) => [x.id, x.display_name]));
+    expect(by[B]).toBe("Beto");
+    expect(by[A]).toBe("Ana");
+  });
+});
+
+describe("permisos efectivos", () => {
+  it("propietario = admin; gana el mayor entre directo y grupo; ajeno = nulo", async () => {
+    expect(await perm(A)).toBe("admin");
+    expect(await perm(B)).toBe("download");
+    expect(await perm(C)).toBe("edit");
+    expect(await perm(D)).toBeNull();
+  });
+});
+
+describe("RLS de documentos", () => {
+  it("un ajeno no ve documentos", async () => {
+    expect(await asUser(db, D, () => count("select count(*)::int as n from public.documents"))).toBe(0);
+  });
+
+  it("miembro del grupo ve el documento pero no lo edita (download)", async () => {
+    await asUser(db, B, async () => {
+      expect(await count("select count(*)::int as n from public.documents")).toBe(1);
+      await db.query(`update public.documents set title = 'Hack' where id = '${DOC}'`);
+    });
+    const t = await db.query<{ title: string }>(`select title from public.documents where id = '${DOC}'`);
+    expect(t.rows[0].title).toBe("Receta");
+  });
+
+  it("edit permite editar metadatos pero no cambiar el propietario", async () => {
+    await asUser(db, C, async () => {
+      await db.query(`update public.documents set title = 'Receta v2' where id = '${DOC}'`);
+      await expect(db.query(`update public.documents set owner_id = '${C}' where id = '${DOC}'`)).rejects.toThrow();
+    });
+    const t = await db.query<{ title: string }>(`select title from public.documents where id = '${DOC}'`);
+    expect(t.rows[0].title).toBe("Receta v2");
+  });
+
+  it("no se puede crear un documento a nombre de otro", async () => {
+    await asUser(db, D, async () => {
+      await expect(
+        db.query(`insert into public.documents (owner_id, title) values ('${A}', 'Falso')`),
+      ).rejects.toThrow();
+      await db.query(`insert into public.documents (owner_id, title) values ('${D}', 'Mio')`);
+    });
+  });
+
+  it("solo admin puede eliminar", async () => {
+    await asUser(db, C, async () => {
+      await db.query(`delete from public.documents where id = '${DOC}'`);
+    });
+    expect(await count(`select count(*)::int as n from public.documents where id = '${DOC}'`)).toBe(1);
+  });
+
+  it("anon no tiene acceso", async () => {
+    await asUser(db, null, async () => {
+      await expect(db.query("select * from public.documents")).rejects.toThrow();
+    });
+  });
+});
+
+describe("RLS de comparticiones", () => {
+  it("edit no puede compartir", async () => {
+    await asUser(db, C, async () => {
+      await expect(
+        db.query(
+          `insert into public.document_shares (document_id, grantee_user_id, permission, created_by)
+           values ('${DOC}', '${D}', 'view', '${C}')`,
+        ),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("el propietario comparte, y quien tiene share no puede superar su propio permiso", async () => {
+    await asUser(db, A, async () => {
+      await db.query(
+        `insert into public.document_shares (document_id, grantee_user_id, permission, created_by)
+         values ('${DOC}', '${D}', 'share', '${A}')`,
+      );
+    });
+    // D ahora tiene 'share': puede dar 'view' pero no 'admin'
+    await asUser(db, D, async () => {
+      await expect(
+        db.query(
+          `insert into public.document_shares (document_id, grantee_group_id, permission, created_by)
+           values ('${DOC}', '${G}', 'admin', '${D}')`,
+        ),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("al salir del grupo se pierde el acceso obtenido por el grupo", async () => {
+    await asUser(db, A, async () => {
+      await db.query(`delete from public.group_members where group_id = '${G}' and user_id = '${B}'`);
+    });
+    expect(await perm(B)).toBe("view");
+  });
+});
+
+describe("grupos", () => {
+  it("el creador queda como administrador y solo admins gestionan miembros", async () => {
+    await asUser(db, D, async () => {
+      const g = await db.query<{ id: string }>(
+        `insert into public.groups (name, created_by) values ('Amigos', '${D}') returning id`,
+      );
+      const gid = g.rows[0].id;
+      const m = await db.query<{ role: string }>(`select role from public.group_members where group_id = '${gid}' and user_id = '${D}'`);
+      expect(m.rows[0].role).toBe("admin");
+      await db.query(`insert into public.group_members (group_id, user_id) values ('${gid}', '${C}')`);
+    });
+    await asUser(db, C, async () => {
+      await expect(
+        db.query(
+          `insert into public.group_members (group_id, user_id)
+           select group_id, '${B}' from public.group_members where user_id = '${C}'`,
+        ),
+      ).rejects.toThrow();
+    });
+  });
+
+  it("un ajeno no ve grupos ajenos", async () => {
+    expect(await asUser(db, B, () => count(`select count(*)::int as n from public.groups where id = '${G}'`))).toBe(0);
+  });
+
+  it("lookup_user_by_email encuentra por correo exacto", async () => {
+    const r = await asUser(db, D, async () =>
+      (await db.query<{ id: string }>("select * from public.lookup_user_by_email(' OWNER@test.dev ')")).rows,
+    );
+    expect(r[0].id).toBe(A);
+  });
+});

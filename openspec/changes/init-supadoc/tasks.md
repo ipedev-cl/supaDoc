@@ -10,15 +10,15 @@
 
 ## 2. Autenticación y perfiles (user-access)
 
-- [ ] 2.1 Migración de `profiles` con trigger de alta desde `auth.users` y RLS (solo titular edita); verificar con test SQL
+- [x] 2.1 Migración de `profiles` con trigger de alta desde `auth.users` y RLS (solo titular edita); verificar con test SQL
 - [x] 2.2 Clientes `@supabase/ssr` (servidor/cliente) y middleware de protección de rutas; verificar con test e2e que una ruta privada redirige a login
 - [ ] 2.3 Páginas de registro, login, logout, verificación de correo y recuperación/reset de contraseña; verificar con e2e de registro y login
 - [ ] 2.4 Página de perfil (editar nombre) y verificar que el cambio se refleja
 
 ## 3. Modelo de datos y permisos (groups-permissions)
 
-- [ ] 3.1 Migración de `groups`, `group_members`, `documents`, `document_shares` y enums (tipo de documento, permiso); verificar que `supabase db reset` aplica sin errores
-- [ ] 3.2 Función `effective_permission` (`SECURITY DEFINER`, `search_path` fijo) y políticas RLS de todas las tablas; verificar con tests SQL por rol (propietario, miembro de grupo, directo, ajeno, anónimo)
+- [x] 3.1 Migración de `groups`, `group_members`, `documents`, `document_shares` y enums (tipo de documento, permiso); verificar que `supabase db reset` aplica sin errores
+- [x] 3.2 Función `effective_permission` (`SECURITY DEFINER`, `search_path` fijo) y políticas RLS de todas las tablas; verificar con tests SQL por rol (propietario, miembro de grupo, directo, ajeno, anónimo)
 - [ ] 3.3 UI de grupos: crear, listar, añadir/quitar miembros por correo, roles; verificar con e2e que remover a un miembro revoca su acceso
 - [ ] 3.4 Documentar el modelo de permisos en `docs/permissions.md` y verificar que coincide con los tests de 3.2
 
